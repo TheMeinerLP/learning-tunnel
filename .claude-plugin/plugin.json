@@ -32,6 +32,12 @@
       "description": "Model of the block analysis agent.",
       "default": "haiku"
     },
+    "profileName": {
+      "type": "string",
+      "title": "Profile name",
+      "description": "Name shown on the learning profile card. Empty shows Learner.",
+      "default": ""
+    },
     "blockMinutes": {
       "type": "number",
       "title": "Block length in minutes",

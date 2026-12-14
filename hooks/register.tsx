@@ -23,6 +23,7 @@ import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
 import { recordObservation, recordProgress, recordReviewCall } from './tools';
 import { REVIEW_KINDS } from './reviews';
+import { writeCard } from './profile-io';
 
 const OBSERVE_DESCRIPTION =
   'Records what you observed in the learner\'s last answer. Call after every answer.';
@@ -180,7 +181,9 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId !== undefined) {
-      await recordAnalysis($, await $.session.id(), e.agentId, e.answer);
+      const recorded = await recordAnalysis($, await $.session.id(), e.agentId, e.answer);
+      // The card is a by-product of the analysis: a failed write must not undo or hide the recorded analysis.
+      if (recorded) await writeCard($, await loadSettings($, options)).catch(() => undefined);
     }
     return next(e);
   });

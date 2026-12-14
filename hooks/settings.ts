@@ -10,6 +10,8 @@ export type Settings = {
   language: Lang;
   analysisModel: string;
   blockMinutes: number;
+  /** The name on the profile card; empty means none. */
+  profileName: string;
 };
 
 export type Env = { HOME?: string; LC_ALL?: string; LC_MESSAGES?: string; LANG?: string };
@@ -49,6 +51,7 @@ export function resolveSettings(
     language: detectLanguage(textOf(options.language, 'auto'), claudeLanguage, env),
     analysisModel: textOf(options.analysisModel, DEFAULT_ANALYSIS_MODEL) || DEFAULT_ANALYSIS_MODEL,
     blockMinutes: clampMinutes(Number.isFinite(minutes) ? minutes : DEFAULT_MINUTES),
+    profileName: textOf(options.profileName, ''),
   };
 }
 

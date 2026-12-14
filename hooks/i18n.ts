@@ -1,4 +1,5 @@
 import type { Lang } from '../types';
+import type { AxisId } from './profile';
 
 // Every user-facing text lives in one table per language. Model-facing text (tool refusals,
 // the tutor section) and internal identifiers stay in English.
@@ -61,6 +62,12 @@ export type Strings = {
   analysisBrief: (brief: AnalysisBrief) => string;
   /** The cockpit line with the number of review items due today. */
   paneReviewsDue: (count: number) => string;
+  /** The eight axis names of the profile card and chart, in axis order. */
+  radarAxis: Record<AxisId, string>;
+  /** The chart title: who the card is for, its day and the number of blocks in its window. */
+  radarTitle: (who: string, day: string, blocks: number) => string;
+  /** Who a card belongs to when it has no name. */
+  radarLearner: string;
   /** Heads the due review items in the block context; the items follow as lines. */
   reviewHeading: string;
   reviewAdded: (due: string) => string;
@@ -181,6 +188,18 @@ const EN: Strings = {
   observeTransfer:
     'When the learner applies an idea to a new case, log it with learn_observe: transfer-succeeded if it works, transfer-failed if it does not.',
   paneReviewsDue: (count) => `Reviews due: ${count}`,
+  radarAxis: {
+    retention: 'Retention',
+    focus: 'Focus',
+    accuracy: 'Accuracy',
+    curiosity: 'Curiosity',
+    transfer: 'Transfer',
+    analogy: 'Analogy response',
+    persistence: 'Persistence',
+    calibration: 'Calibration',
+  },
+  radarTitle: (who, day, blocks) => `${who} · ${day} · last ${blocks} blocks`,
+  radarLearner: 'Learner',
   reviewHeading:
     'Reviews due. Ask these first, one at a time, before new material. Before you reveal whether an answer was right, ask: "How sure are you, 1–5?" Then record the answer with learn_review (action result, recalled true or false, confidence 1 to 5):',
   reviewAdded: (due) => `added, due ${due}`,
@@ -374,6 +393,18 @@ const DE: Strings = {
   observeTransfer:
     'Wendet der Lernende eine Idee auf einen neuen Fall an, halte es mit learn_observe fest: transfer-succeeded, wenn es klappt, transfer-failed, wenn nicht.',
   paneReviewsDue: (count) => `Wiederholungen fällig: ${count}`,
+  radarAxis: {
+    retention: 'Behalten',
+    focus: 'Fokus',
+    accuracy: 'Genauigkeit',
+    curiosity: 'Neugier',
+    transfer: 'Transfer',
+    analogy: 'Analogie-Reaktion',
+    persistence: 'Ausdauer',
+    calibration: 'Kalibrierung',
+  },
+  radarTitle: (who, day, blocks) => `${who} · ${day} · letzte ${blocks} Blöcke`,
+  radarLearner: 'Lernende',
   reviewHeading:
     'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Bevor du verrätst, ob eine Antwort stimmt, frag: „Wie sicher bist du, 1–5?“ Dann mit learn_review festhalten (action result, recalled true oder false, confidence 1 bis 5):',
   reviewAdded: (due) => `hinzugefügt, fällig ${due}`,
