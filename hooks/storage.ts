@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code';
 /** Absolute paths inside the storage directory. */
 export const storageFile = {
   profile: (dir: string): string => `${dir}/profile.md`,
+  rules: (dir: string): string => `${dir}/rules.md`,
   topic: (dir: string, slug: string): string => `${dir}/topics/${slug}.md`,
   parking: (dir: string): string => `${dir}/parking.md`,
   log: (dir: string, day: string, slug: string): string => `${dir}/logs/${day} ${slug}.jsonl`,

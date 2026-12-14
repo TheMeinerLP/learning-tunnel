@@ -10,6 +10,7 @@ import {
   viewOf,
 } from './model';
 import { readText, storageFile } from './storage';
+import { seedStorage, type Settings } from './settings';
 
 type Handle = ReturnType<EngineInterface['clock']['after']>;
 
@@ -55,28 +56,19 @@ export async function patchBlock(
   return next;
 }
 
-/**
- * The storage directory: the `storageDir` option if set, else `~/.learning-tunnel`.
- * (Tilde expansion and the other settings come in a later step.)
- */
-export async function resolveStorageDir(
-  $: EngineInterface,
-  configured: unknown,
-): Promise<string> {
-  if (typeof configured === 'string' && configured.trim() !== '') return configured.trim();
-  const home = (await $.env.get('HOME')) ?? '';
-  return home === '' ? '.learning-tunnel' : `${home}/.learning-tunnel`;
-}
-
+/** Starts a block: seeds missing default files, then reads rules, profile and topic into the block context. */
 export async function startBlock(
   $: EngineInterface,
   sid: string,
   topic: string,
   minutes: number,
-  storageDir: string,
+  settings: Settings,
 ): Promise<Block> {
   const now = await $.clock.now();
   const slug = slugify(topic);
+  const storageDir = settings.storageDir;
+  await seedStorage($, settings);
+  const rules = await readText($, storageFile.rules(storageDir));
   const profile = await readText($, storageFile.profile(storageDir));
   const topicState = await readText($, storageFile.topic(storageDir, slug));
   const block: Block = {
@@ -93,7 +85,7 @@ export async function startBlock(
     parkedLast: [],
     lastPromptAt: null,
     logPath: storageFile.log(storageDir, dayOf(now), slug),
-    context: buildContext(topic.trim(), profile, topicState),
+    context: buildContext(topic.trim(), profile, topicState, rules),
     isEnded: false,
     pendingExitRitual: false,
     agentId: null,

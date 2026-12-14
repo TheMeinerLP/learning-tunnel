@@ -31,11 +31,11 @@ export type Command =
   | { kind: 'start'; topic: string; minutes: number };
 
 /** Reads the arguments of `/learn`: empty, `stop`, or `<topic> [minutes]`. */
-export function parseCommand(args: string): Command {
+export function parseCommand(args: string, defaultMinutes: number = DEFAULT_MINUTES): Command {
   const words = args.trim().split(/\s+/).filter((word) => word !== '');
   if (words.length === 0) return { kind: 'status' };
   if (words.length === 1 && words[0]?.toLowerCase() === 'stop') return { kind: 'stop' };
-  let minutes = DEFAULT_MINUTES;
+  let minutes = defaultMinutes;
   const last = words[words.length - 1] ?? '';
   if (words.length > 1 && /^\d+$/.test(last)) {
     minutes = clampMinutes(Number(last));
@@ -140,20 +140,24 @@ export function summaryOf(markdown: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-/** Context read at block start and kept for the block. */
+/** Context read at block start and kept for the block: the rules, then the summaries. */
 export function buildContext(
   topic: string,
   profile: string | null,
   topicState: string | null,
+  rules: string | null,
 ): string {
   const profileSummary = profile === null ? null : summaryOf(profile);
   const stateSummary = topicState === null ? null : summaryOf(topicState);
   return [
+    'Teaching rules (rules.md):',
+    rules?.trim() || '(no rules file)',
+    '',
     'Learner profile (summary):',
-    profileSummary ?? '(no summary yet)',
+    profileSummary || '(no summary yet)',
     '',
     `State of the topic ${topic}:`,
-    stateSummary ?? '(no concept state yet)',
+    stateSummary || '(no concept state yet)',
   ].join('\n');
 }
 
@@ -222,12 +226,6 @@ export function composeText(block: Block): string {
     `learning-tunnel: block "${block.topic}" runs until ${clockOf(block.endsAt)}. Stage: ${block.stage || 'start'}.`,
     '',
     block.context,
-    '',
-    'Tunnel rules:',
-    '- One task per message, short.',
-    '- Do not mention unrelated projects.',
-    "- Every new explanation: one analogy from the learner's world and the link to the previous concept.",
-    '- The learner types the code, you review. Do not do it for them.',
     '',
     'Observation (mandatory):',
     '- After every answer, call learn_observe: category, concept, evidence (a short quote from the learner\'s last message, at most 200 characters).',

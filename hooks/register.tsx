@@ -18,11 +18,11 @@ import {
   loadBlock,
   patchBlock,
   recordAnalysis,
-  resolveStorageDir,
   resumeSession,
   runningBlock,
   startBlock,
 } from './block';
+import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
 import { recordObservation, recordProgress } from './tools';
 
@@ -73,7 +73,8 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'learn' }, async ($, e) => {
     const sid = await $.session.id();
-    const command = parseCommand(e.args);
+    const settings = await loadSettings($, options);
+    const command = parseCommand(e.args, settings.blockMinutes);
     if (command.kind === 'usage') return { text: USAGE };
 
     const running = await runningBlock($, sid);
@@ -90,8 +91,7 @@ export const register: Register = (on, options) => {
     if (running) {
       return { text: statusText(running, await $.clock.now()) };
     }
-    const storageDir = await resolveStorageDir($, options.storageDir);
-    const block = await startBlock($, sid, command.topic, command.minutes, storageDir);
+    const block = await startBlock($, sid, command.topic, command.minutes, settings);
     await $.ui.open({ id: PANE, title: 'Tunnel' });
     return { text: startReply(block, command.minutes) };
   });
