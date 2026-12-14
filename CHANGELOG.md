@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/TheMeinerLP/learning-tunnel/compare/v1.1.0...v1.2.0) (2026-12-14)
+
+
+### Features
+
+* **profile:** add a comparable learning profile with a radar card ([#7](https://github.com/TheMeinerLP/learning-tunnel/issues/7)) ([7a8bbff](https://github.com/TheMeinerLP/learning-tunnel/commit/7a8bbff51d7d822188462d01f0c7f80141a55817))
+
 ## [1.1.0](https://github.com/TheMeinerLP/learning-tunnel/compare/v1.0.0...v1.1.0) (2026-12-14)
 
 
