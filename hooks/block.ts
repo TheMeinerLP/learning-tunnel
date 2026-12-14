@@ -1,11 +1,12 @@
 import type { EngineInterface } from 'claude-code';
 
-import type { Block } from '../types';
+import type { Block, ReviewFile } from '../types';
 import { requestAnalysis } from './analysis';
 import { buildContext, dayOf, readTopicType, slugify, statusLine, viewOf } from './model';
 import { readText, storageFile } from './storage';
 import { seedStorage, type Settings } from './settings';
 import { strings } from './i18n';
+import { dueItems, dueSection, parseReviews } from './reviews';
 
 type Handle = ReturnType<EngineInterface['clock']['after']>;
 
@@ -68,6 +69,13 @@ export async function startBlock(
   const topicState = await readText($, storageFile.topic(storageDir, slug));
   const topicRules = await readText($, storageFile.topicRules(storageDir, slug));
   const learningType = readTopicType(topicState);
+  // An unreadable reviews file counts as empty: the block starts, and the file is left for the learner to fix.
+  const reviewsText = await readText($, storageFile.reviews(storageDir, slug));
+  const parsedReviews = parseReviews(reviewsText);
+  const queue: ReviewFile = parsedReviews === 'invalid' ? { items: [] } : parsedReviews;
+  const today = dayOf(now);
+  const reviewsDue = queue.items.filter((entry) => entry.due <= today).length;
+  const dueBlock = dueSection(strings(settings.language), dueItems(queue, today));
   const block: Block = {
     blockId: `${slug}-${now}`,
     topic: topic.trim(),
@@ -82,11 +90,14 @@ export async function startBlock(
     parkedLast: [],
     lastPromptAt: null,
     logPath: storageFile.log(storageDir, dayOf(now), slug),
-    context: buildContext(topic.trim(), profile, topicState, rules, topicRules, learningType),
+    context: [buildContext(topic.trim(), profile, topicState, rules, topicRules, learningType), dueBlock]
+      .filter((section) => section !== '')
+      .join('\n\n'),
     isEnded: false,
     pendingExitRitual: false,
     lang: settings.language,
     learningType,
+    reviewsDue,
     agentId: null,
     analysis: 'none',
     summary: null,

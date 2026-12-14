@@ -51,6 +51,22 @@ export type Strings = {
   profileTemplate: string;
   parkingTemplate: string;
   analysisBrief: (brief: AnalysisBrief) => string;
+  /** The cockpit line with the number of review items due today. */
+  paneReviewsDue: (count: number) => string;
+  /** Heads the due review items in the block context; the items follow as lines. */
+  reviewHeading: string;
+  reviewAdded: (due: string) => string;
+  reviewRecorded: (due: string) => string;
+  reviewRefusal: {
+    noBlock: string;
+    itemMissing: string;
+    actionInvalid: string;
+    recalledInvalid: string;
+    kindInvalid: string;
+    invalidFile: string;
+    duplicate: (item: string) => string;
+    unknownItem: (item: string) => string;
+  };
 };
 
 // The v1.0 default rules files, byte for byte. A rules file that still equals one of them is
@@ -151,6 +167,22 @@ const EN: Strings = {
       'Ask the learner three recall questions about the concepts of this block. Close with one line: where you start next time.',
       'Introduce no new concepts.',
     ].join('\n'),
+  paneReviewsDue: (count) => `Reviews due: ${count}`,
+  reviewHeading:
+    'Reviews due. Ask these first, one at a time, before new material. After each answer, record it with learn_review (action result, recalled true or false):',
+  reviewAdded: (due) => `added, due ${due}`,
+  reviewRecorded: (due) => `recorded, next review ${due}`,
+  reviewRefusal: {
+    noBlock: 'No learning block running: review not saved.',
+    itemMissing: 'item is missing.',
+    actionInvalid: 'action must be add or result.',
+    recalledInvalid: 'recalled must be true or false.',
+    kindInvalid: 'kind must be one of fact, term, vocab, misconception, procedure.',
+    invalidFile:
+      'The reviews file is not valid JSON. It was left unchanged: fix or remove it, then try again.',
+    duplicate: (item) => `"${item}" is already in the review queue.`,
+    unknownItem: (item) => `"${item}" is not in the review queue: add it first (action add).`,
+  },
   rulesTemplate: ruleFile(
     'Teaching rules',
     'Edit this list to change how the tutor teaches. The tutor reads it at the start of each block. Topic rules add to it.',
@@ -321,6 +353,22 @@ const DE: Strings = {
       'Stelle dem Nutzer drei Abruffragen zu den Konzepten dieses Blocks. Schließe mit einer Zeile: hier steigst du nächstes Mal ein.',
       'Führe keine neuen Konzepte ein.',
     ].join('\n'),
+  paneReviewsDue: (count) => `Wiederholungen fällig: ${count}`,
+  reviewHeading:
+    'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Nach jeder Antwort mit learn_review festhalten (action result, recalled true oder false):',
+  reviewAdded: (due) => `hinzugefügt, fällig ${due}`,
+  reviewRecorded: (due) => `festgehalten, nächste Wiederholung ${due}`,
+  reviewRefusal: {
+    noBlock: 'Kein Lernblock läuft: Wiederholung nicht gespeichert.',
+    itemMissing: 'item fehlt.',
+    actionInvalid: 'action muss add oder result sein.',
+    recalledInvalid: 'recalled muss true oder false sein.',
+    kindInvalid: 'kind muss eines von fact, term, vocab, misconception, procedure sein.',
+    invalidFile:
+      'Die Wiederholungsdatei ist kein gültiges JSON. Sie blieb unverändert: korrigiere oder entferne sie, dann erneut versuchen.',
+    duplicate: (item) => `„${item}“ steht schon in der Wiederholungsliste.`,
+    unknownItem: (item) => `„${item}“ steht nicht in der Wiederholungsliste: erst mit action add anlegen.`,
+  },
   rulesTemplate: ruleFile(
     'Lehrregeln',
     'Diese Liste bestimmt, wie der Tutor lehrt. Der Tutor liest sie zu Beginn jedes Blocks. Themenregeln ergänzen sie.',

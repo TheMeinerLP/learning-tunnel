@@ -9,6 +9,7 @@ export const storageFile = {
   rules: (dir: string): string => `${dir}/rules.md`,
   topic: (dir: string, slug: string): string => `${dir}/topics/${slug}.md`,
   topicRules: (dir: string, slug: string): string => `${dir}/topics/${slug}.rules.md`,
+  reviews: (dir: string, slug: string): string => `${dir}/topics/${slug}.reviews.json`,
   parking: (dir: string): string => `${dir}/parking.md`,
   log: (dir: string, day: string, slug: string): string => `${dir}/logs/${day} ${slug}.jsonl`,
   report: (dir: string, stamp: string, slug: string): string => `${dir}/reports/${stamp} ${slug}.md`,

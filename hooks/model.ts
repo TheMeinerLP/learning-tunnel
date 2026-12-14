@@ -12,7 +12,9 @@ export const SECRET_NOTE = '[filtered]';
 export const CATEGORIES = [
   'understood',
   'misconception',
-  'compiler-error',
+  'mistake',
+  'recall-succeeded',
+  'recall-failed',
   'analogy-landed',
   'analogy-missed',
   'visual-helped',
@@ -22,6 +24,11 @@ export const CATEGORIES = [
   'flow',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+/** The old category, still accepted: stored as `mistake` with `kind: "compiler"`. */
+export const COMPILER_ALIAS = 'compiler-error';
+/** The longest `kind` of an observation; longer values are cut. */
+export const KIND_MAX = 40;
 
 /** The presets: each has its own rules template. Any other learning type is a custom slug. */
 export const PRESET_TYPES = ['code', 'concept', 'language', 'method', 'math'] as const;
@@ -299,6 +306,7 @@ export function viewOf(block: Block): TunnelView {
     parkedLast: block.parkedLast,
     isEnded: block.isEnded,
     summary: block.summary,
+    reviewsDue: block.reviewsDue,
   };
 }
 
@@ -313,6 +321,7 @@ export function paneLines(view: TunnelView | null, now: number, lang: Lang): str
     t.paneStage(view.stage || t.stageStart),
     t.paneChain(chainLine(view.chain, t.chainEmpty)),
     t.paneParked(view.parked),
+    t.paneReviewsDue(view.reviewsDue),
     ...view.parkedLast.map((text) => `  · ${text}`),
   ];
   if (view.summary !== null) lines.push('', t.paneAnalysis, view.summary);

@@ -9,6 +9,18 @@ export type Lang = 'en' | 'de';
  */
 export type LearningType = string;
 
+/** One item of the review queue: due on `due` (`YYYY-MM-DD`), the ladder interval it has reached, its recall history. */
+export type ReviewItem = {
+  item: string;
+  kind: 'fact' | 'term' | 'vocab' | 'misconception' | 'procedure';
+  intervalDays: number;
+  due: string;
+  history: { date: string; recalled: boolean }[];
+};
+
+/** The reviews file of a topic: `topics/<slug>.reviews.json`. */
+export type ReviewFile = { items: ReviewItem[] };
+
 /** One concept in the concept chain, with the concept it builds on. */
 export type ChainItem = { concept: string; builds_on: string | null };
 
@@ -32,6 +44,8 @@ export type Block = {
   pendingExitRitual: boolean;
   lang: Lang;
   learningType: LearningType | null;
+  /** Review items due today, counted at block start and after each recorded review. */
+  reviewsDue: number;
   agentId: string | null;
   analysis: 'none' | 'pending' | 'done' | 'failed';
   summary: string | null;
@@ -49,6 +63,7 @@ export type TunnelView = {
   parkedLast: string[];
   isEnded: boolean;
   summary: string | null;
+  reviewsDue: number;
 };
 
 declare module 'claude-code' {
