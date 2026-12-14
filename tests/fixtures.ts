@@ -84,8 +84,15 @@ export function defaultFiles(): Files {
   ]);
 }
 
+export type World = {
+  /** Environment variables the mod may read, by name. */
+  env?: Record<string, string>;
+  /** The `language` key of Claude Code's settings, when set. */
+  claudeLanguage?: string;
+};
+
 /** Sets up the world under the mod and returns the fixtures. */
-export function arrange(on: On, files: Files = defaultFiles()) {
+export function arrange(on: On, files: Files = defaultFiles(), world: World = {}) {
   const clock = mock.clock(on, { now: NOW });
   const store: Store = new Map();
   memoryStore(on, store);
@@ -97,7 +104,10 @@ export function arrange(on: On, files: Files = defaultFiles()) {
   on('tool.register', (_, e) => ({ value: { tool: `mcp__learning-tunnel__${e.name}` } }));
   on('ui.open', () => ({ value: { isPlaced: true } }));
   on('ui.status', () => ({ value: undefined }));
-  on('env.get', () => ({ value: undefined }));
+  on('env.get', (_, e) => ({ value: world.env?.[e.name] }));
+  on('settings.read', () => ({
+    value: world.claudeLanguage === undefined ? {} : { language: world.claudeLanguage },
+  }));
   on('ui.toast', (_, e) => {
     seen.toasts.push(e.text);
     return { value: undefined };

@@ -4,15 +4,17 @@ import {
   CATEGORIES,
   CONTEXT_SECTION,
   PANE,
-  USAGE,
   composeText,
   exitRitual,
+  isFirstBlock,
   paneLines,
   parkTexts,
   parseCommand,
   startReply,
   statusText,
 } from './model';
+import { strings } from './i18n';
+import { readText, storageFile } from './storage';
 import {
   finishBlock,
   loadBlock,
@@ -33,9 +35,10 @@ const PROGRESS_DESCRIPTION =
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
+    const settings = await loadSettings($, options);
     await $.command.register({
       name: 'learn',
-      description: 'Start a learning block (learning-tunnel): /learn <topic> [minutes] · /learn stop',
+      description: strings(settings.language).commandDescription,
       argumentHint: '<topic> [minutes] | stop',
     });
     await $.tool.register({
@@ -75,25 +78,27 @@ export const register: Register = (on, options) => {
     const sid = await $.session.id();
     const settings = await loadSettings($, options);
     const command = parseCommand(e.args, settings.blockMinutes);
-    if (command.kind === 'usage') return { text: USAGE };
+    const t = strings(settings.language);
+    if (command.kind === 'usage') return { text: t.usage };
 
     const running = await runningBlock($, sid);
     if (command.kind === 'stop') {
-      if (!running) return { text: 'No learning block running.' };
+      if (!running) return { text: t.noBlockRunning };
       await finishBlock($, sid);
-      return { text: 'Block ended. The analysis runs in the background.' };
+      return { text: t.blockEndedReply };
     }
     if (command.kind === 'status') {
-      if (!running) return { text: USAGE };
-      await $.ui.open({ id: PANE, title: 'Tunnel' });
+      if (!running) return { text: t.usage };
+      await $.ui.open({ id: PANE, title: t.paneTitle });
       return { text: statusText(running, await $.clock.now()) };
     }
     if (running) {
       return { text: statusText(running, await $.clock.now()) };
     }
     const block = await startBlock($, sid, command.topic, command.minutes, settings);
-    await $.ui.open({ id: PANE, title: 'Tunnel' });
-    return { text: startReply(block, command.minutes) };
+    const profile = await readText($, storageFile.profile(settings.storageDir));
+    await $.ui.open({ id: PANE, title: t.paneTitle });
+    return { text: startReply(block, command.minutes, isFirstBlock(profile)) };
   });
 
   on('prompt.submit', async ($, e, next) => {
@@ -152,7 +157,8 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: 'tunnel' }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e);
     const { value } = await $.state.get({ plugin: 'learning-tunnel', key: 'view' } as const);
-    const lines = paneLines(value ?? null, await $.clock.now());
+    const settings = await loadSettings($, options);
+    const lines = paneLines(value ?? null, await $.clock.now(), settings.language);
     return (
       <Box flexDirection="column">
         {lines.map((line) => (

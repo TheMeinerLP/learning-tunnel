@@ -1,5 +1,8 @@
 // State contract of the learning-tunnel mod: data types and the $.state values under the mod's name.
 
+/** The language of the user-facing texts. */
+export type Lang = 'en' | 'de';
+
 /** One concept in the concept chain, with the concept it builds on. */
 export type ChainItem = { concept: string; builds_on: string | null };
 
@@ -21,6 +24,7 @@ export type Block = {
   context: string;
   isEnded: boolean;
   pendingExitRitual: boolean;
+  lang: Lang;
   agentId: string | null;
   analysis: 'none' | 'pending' | 'done' | 'failed';
   summary: string | null;
@@ -28,6 +32,7 @@ export type Block = {
 
 /** The view of the cockpit, drawn by the pane. */
 export type TunnelView = {
+  lang: Lang;
   topic: string;
   goal: string | null;
   endsAt: number;

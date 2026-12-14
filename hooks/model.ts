@@ -1,4 +1,5 @@
-import type { Block, ChainItem, TunnelView } from '../types';
+import type { Block, ChainItem, Lang, TunnelView } from '../types';
+import { strings } from './i18n';
 
 export const PANE = 'tunnel';
 export const CONTEXT_SECTION = 'learning-tunnel:tunnel';
@@ -21,8 +22,6 @@ export const CATEGORIES = [
   'flow',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
-
-export const USAGE = 'Usage: /learn <topic> [minutes] · /learn stop';
 
 export type Command =
   | { kind: 'status' }
@@ -163,31 +162,40 @@ export function buildContext(
 
 export function chainText(block: Block): string {
   return block.chain.length === 0
-    ? '(empty so far)'
+    ? strings(block.lang).chainEmpty
     : block.chain.map((step) => step.concept).join(' → ');
 }
 
 export function statusLine(block: Block, now: number): string {
-  return block.isEnded
-    ? `${block.topic} · block ended`
-    : `${block.topic} · ${minutesLeft(block.endsAt, now)} min left`;
+  const left = block.isEnded ? null : minutesLeft(block.endsAt, now);
+  return strings(block.lang).statusLine(block.topic, left);
 }
 
 export function statusText(block: Block, now: number): string {
-  return block.isEnded
-    ? `Learning block "${block.topic}" has ended. The analysis is running or done.`
-    : `Learning block "${block.topic}": ${minutesLeft(block.endsAt, now)} min left, stage: ${block.stage || 'start'}, goal: ${block.goal ?? 'still open'}.`;
+  const left = block.isEnded ? null : minutesLeft(block.endsAt, now);
+  return strings(block.lang).statusText(
+    block.topic,
+    left,
+    block.stage || strings(block.lang).stageStart,
+    block.goal,
+  );
 }
 
-export function startReply(block: Block, minutes: number): string {
-  return [
-    `Learning block "${block.topic}" runs ${minutes} min, until ${clockOf(block.endsAt)}.`,
-    'Music on. Clear your head: send everything on your mind as `park: …` lines. Then the goal of this block in one sentence.',
-  ].join('\n');
+/** The reply to `/learn <topic>`. The first block ever also asks for what the learner already knows. */
+export function startReply(block: Block, minutes: number, firstBlock: boolean): string {
+  const t = strings(block.lang);
+  const ritual = t.startRitual(block.topic, minutes, clockOf(block.endsAt));
+  return firstBlock ? `${ritual}\n${t.firstBlockLine}` : ritual;
+}
+
+/** True when the profile has no summary yet (missing, without markers, or empty between them). */
+export function isFirstBlock(profile: string | null): boolean {
+  return !(profile !== null && summaryOf(profile));
 }
 
 export function viewOf(block: Block): TunnelView {
   return {
+    lang: block.lang,
     topic: block.topic,
     goal: block.goal,
     endsAt: block.endsAt,
@@ -200,24 +208,25 @@ export function viewOf(block: Block): TunnelView {
   };
 }
 
-/** The lines of the pane, from the view and the current time. */
-export function paneLines(view: TunnelView | null, now: number): string[] {
-  if (view === null) return ['No learning block in this session.', 'Start: /learn <topic> [minutes]'];
+/** The lines of the pane, from the view and the current time. `lang` is used when no block runs. */
+export function paneLines(view: TunnelView | null, now: number, lang: Lang): string[] {
+  const t = strings(view?.lang ?? lang);
+  if (view === null) return [t.paneNoBlock, t.paneStartHint];
   const lines = [
-    `Topic: ${view.topic}`,
-    `Goal: ${view.goal ?? '(still open)'}`,
-    view.isEnded ? 'Block ended' : `Time left: ${minutesLeft(view.endsAt, now)} min`,
-    `Stage: ${view.stage || 'start'}`,
-    `Concept chain: ${chainLine(view.chain)}`,
-    `Parked: ${view.parked}`,
+    t.paneTopic(view.topic),
+    t.paneGoal(view.goal),
+    view.isEnded ? t.paneEnded : t.paneTimeLeft(minutesLeft(view.endsAt, now)),
+    t.paneStage(view.stage || t.stageStart),
+    t.paneChain(chainLine(view.chain, t.chainEmpty)),
+    t.paneParked(view.parked),
     ...view.parkedLast.map((text) => `  · ${text}`),
   ];
-  if (view.summary !== null) lines.push('', 'Analysis:', view.summary);
+  if (view.summary !== null) lines.push('', t.paneAnalysis, view.summary);
   return lines;
 }
 
-function chainLine(chain: readonly ChainItem[]): string {
-  return chain.length === 0 ? '(empty so far)' : chain.map((step) => step.concept).join(' → ');
+function chainLine(chain: readonly ChainItem[], empty: string): string {
+  return chain.length === 0 ? empty : chain.map((step) => step.concept).join(' → ');
 }
 
 /** The section the tutor gets with every request in the system prompt. */
@@ -236,37 +245,19 @@ export function composeText(block: Block): string {
 
 /** The context for the tutor at the first prompt after the block ended: recall questions and a closing line. */
 export function exitRitual(block: Block): string {
-  return [
-    `The learning block "${block.topic}" has ended. Concept chain of this block: ${chainText(block)}.`,
-    'Ask the learner three recall questions about the concepts of this block. Close with one line: where you start next time.',
-    'Introduce no new concepts.',
-  ].join('\n');
+  return strings(block.lang).exitRitual(block.topic, chainText(block));
 }
 
 export type ReportPaths = { log: string; profile: string; topic: string; report: string };
 
 /** The brief for the analysis agent (Haiku). Output: at most five lines. */
 export function analysisPrompt(block: Block, files: ReportPaths, day: string): string {
-  return [
-    'You evaluate a finished learning block. Write in the language of the learner\'s prompts.',
-    '',
-    `Block id: ${block.blockId}. Topic: ${block.topic}. Period: ${stampOf(block.startedAt)} to ${stampOf(block.endsAt)}.`,
-    '',
-    'Read first:',
-    `1. The log of this block: ${files.log}. Evaluate only lines with this blockId. "type":"prompt" are the learner's original inputs. "type":"observation" and "type":"progress" come from the tutor.`,
-    `2. The learner profile: ${files.profile}.`,
-    `3. The concept state of the topic: ${files.topic}.`,
-    '4. Earlier block reports in the reports folder next to the log, if any.',
-    '',
-    'Tasks:',
-    '- Check every tutor observation against the original prompt it quotes (evidence). State explicitly where an observation looks wrong or biased, e.g. "understood" although the learner asked a follow-up question.',
-    '- Name patterns that recur across blocks, and what works.',
-    `- Update ${files.profile}: the section between the markers summary:start and summary:end (at most 15 lines), plus "What works" and "Recurring problems". Keep the frontmatter, set last_checked to ${day}.`,
-    `- Update ${files.topic} the same way (create it if it is missing, with frontmatter like the profile): concept state, summary, open misconceptions with next check.`,
-    `- Write the report to ${files.report} (short: course of the block, findings, cross-check, open points).`,
-    '- Re-read a file before writing it if it may have changed. Write only the three files named above.',
-    '- Do not carry over secrets or sensitive personal data.',
-    '',
-    'Answer: at most five lines of summary.',
-  ].join('\n');
+  return strings(block.lang).analysisBrief({
+    blockId: block.blockId,
+    topic: block.topic,
+    from: stampOf(block.startedAt),
+    to: stampOf(block.endsAt),
+    day,
+    files,
+  });
 }

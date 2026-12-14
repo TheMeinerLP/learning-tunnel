@@ -4,6 +4,7 @@ import type { Block } from '../types';
 import { filterText, jsonLine, parkLine } from './model';
 import { patchBlock } from './block';
 import { appendText, storageFile } from './storage';
+import { strings } from './i18n';
 
 /** Appends `park:` lines to the parking lot and counts them in the block. */
 export async function parkEntries(
@@ -22,7 +23,7 @@ export async function parkEntries(
     parked: current.parked + filtered.length,
     parkedLast: [...current.parkedLast, ...filtered].slice(-3),
   }));
-  $.ui.toast('parked');
+  $.ui.toast(strings(block.lang).parkedToast);
 }
 
 /** Appends a prompt as a JSONL line to the block's log. */

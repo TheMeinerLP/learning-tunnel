@@ -1,12 +1,13 @@
 import type { EngineInterface } from 'claude-code';
 
+import type { Lang } from '../types';
 import { DEFAULT_MINUTES, clampMinutes } from './model';
-import { PARKING_TEMPLATE, PROFILE_TEMPLATE, RULES_TEMPLATE } from './templates';
+import { detectLanguage, strings } from './i18n';
 import { storageFile } from './storage';
 
 export type Settings = {
   storageDir: string;
-  language: 'en' | 'de';
+  language: Lang;
   analysisModel: string;
   blockMinutes: number;
 };
@@ -28,8 +29,8 @@ function expandHome(path: string, home: string | undefined): string {
 
 /**
  * The settings from the plugin options. Empty or missing values take their defaults;
- * the block length is clamped to 5 to 240 minutes. `language` is `en` unless `de` is set
- * explicitly (locale and Claude Code detection come in a later step).
+ * the block length is clamped to 5 to 240 minutes. The language is `en` or `de`:
+ * an explicit setting wins, `auto` takes Claude Code's language, then the locale.
  */
 export function resolveSettings(
   options: Record<string, unknown>,
@@ -45,19 +46,25 @@ export function resolveSettings(
     typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
   return {
     storageDir,
-    language: textOf(options.language, 'auto') === 'de' ? 'de' : 'en',
+    language: detectLanguage(textOf(options.language, 'auto'), claudeLanguage, env),
     analysisModel: textOf(options.analysisModel, DEFAULT_ANALYSIS_MODEL) || DEFAULT_ANALYSIS_MODEL,
     blockMinutes: clampMinutes(Number.isFinite(minutes) ? minutes : DEFAULT_MINUTES),
   };
 }
 
-/** The settings of the mod as the engine holds them: the plugin options and the environment. */
+/** The settings of the mod as the engine holds them: the plugin options, the environment and Claude Code's language. */
 export async function loadSettings(
   $: EngineInterface,
   options: Record<string, unknown>,
 ): Promise<Settings> {
-  const env: Env = { HOME: await $.env.get('HOME') };
-  return resolveSettings(options, env, undefined);
+  const env: Env = {
+    HOME: await $.env.get('HOME'),
+    LC_ALL: await $.env.get('LC_ALL'),
+    LC_MESSAGES: await $.env.get('LC_MESSAGES'),
+    LANG: await $.env.get('LANG'),
+  };
+  const claude = await $.settings.read({ key: 'language' }).catch(() => undefined);
+  return resolveSettings(options, env, typeof claude === 'string' ? claude : undefined);
 }
 
 /**
@@ -65,10 +72,11 @@ export async function loadSettings(
  * the write is conditional on the file being absent (version 0).
  */
 export async function seedStorage($: EngineInterface, settings: Settings): Promise<void> {
+  const t = strings(settings.language);
   const defaults: [string, string][] = [
-    [storageFile.rules(settings.storageDir), RULES_TEMPLATE],
-    [storageFile.profile(settings.storageDir), PROFILE_TEMPLATE],
-    [storageFile.parking(settings.storageDir), PARKING_TEMPLATE],
+    [storageFile.rules(settings.storageDir), t.rulesTemplate],
+    [storageFile.profile(settings.storageDir), t.profileTemplate],
+    [storageFile.parking(settings.storageDir), t.parkingTemplate],
   ];
   for (const [path, text] of defaults) {
     await $.fs.write(path, text, { ifVersion: 0 });

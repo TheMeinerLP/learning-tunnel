@@ -11,6 +11,7 @@ import {
 } from './model';
 import { readText, storageFile } from './storage';
 import { seedStorage, type Settings } from './settings';
+import { strings } from './i18n';
 
 type Handle = ReturnType<EngineInterface['clock']['after']>;
 
@@ -88,6 +89,7 @@ export async function startBlock(
     context: buildContext(topic.trim(), profile, topicState, rules),
     isEnded: false,
     pendingExitRitual: false,
+    lang: settings.language,
     agentId: null,
     analysis: 'none',
     summary: null,
@@ -158,7 +160,7 @@ export async function finishBlock($: EngineInterface, sid: string): Promise<Bloc
   ends.delete(sid);
   const ended: Block = { ...current, isEnded: true, pendingExitRitual: true };
   await saveBlock($, sid, ended);
-  $.ui.toast('Block ended');
+  $.ui.toast(strings(ended.lang).blockEndedToast);
   $.ui.status(undefined);
   stopTicker(sid);
 
@@ -176,17 +178,17 @@ export async function finishBlock($: EngineInterface, sid: string): Promise<Bloc
   try {
     const started = await $.agent.spawn({
       prompt,
-      description: `Learning block analysis ${ended.topic}`,
+      description: strings(ended.lang).analysisDescription(ended.topic),
       model: 'haiku',
     });
     if (started.deny !== undefined) {
-      $.ui.toast('Analysis could not start');
+      $.ui.toast(strings(ended.lang).analysisFailedToast);
       return patchBlock($, sid, (block) => ({ ...block, analysis: 'failed' }));
     }
     const agentId = started.agentId ?? null;
     return patchBlock($, sid, (block) => ({ ...block, agentId, analysis: 'pending' }));
   } catch {
-    $.ui.toast('Analysis could not start');
+    $.ui.toast(strings(ended.lang).analysisFailedToast);
     return patchBlock($, sid, (block) => ({ ...block, analysis: 'failed' }));
   }
 }
@@ -202,6 +204,6 @@ export async function recordAnalysis(
   if (!block || block.agentId !== agentId) return false;
   const summary = answer.split('\n').slice(0, 5).join('\n').slice(0, 600);
   await patchBlock($, sid, (current) => ({ ...current, summary, analysis: 'done' }));
-  $.ui.toast('Analysis ready');
+  $.ui.toast(strings(block.lang).analysisReadyToast);
   return true;
 }
