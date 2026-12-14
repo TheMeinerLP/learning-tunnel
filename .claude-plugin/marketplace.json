@@ -1,0 +1,14 @@
+{
+  "name": "learning-tunnel",
+  "owner": {
+    "name": "TheMeinerLP"
+  },
+  "description": "Time-boxed learning blocks for Claude Code: observed prompts, a parking lot, a cockpit pane and a block analysis.",
+  "plugins": [
+    {
+      "name": "learning-tunnel",
+      "source": "./",
+      "description": "Time-boxed learning blocks for Claude Code: observed prompts, a parking lot, a cockpit pane and a block analysis."
+    }
+  ]
+}

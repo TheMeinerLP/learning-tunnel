@@ -1,0 +1,38 @@
+{
+  "name": "learning-tunnel",
+  "version": "1.0.0",
+  "description": "Time-boxed learning blocks for Claude Code: observed prompts, a parking lot, a cockpit pane and a block analysis.",
+  "author": {
+    "name": "TheMeinerLP"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/TheMeinerLP/learning-tunnel",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "storageDir": {
+      "type": "string",
+      "title": "Storage directory",
+      "description": "Where profile, topics, parking lot, logs and reports are stored. Empty uses ~/.learning-tunnel.",
+      "default": ""
+    },
+    "language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Language of the UI and the tutor rules: auto, en or de.",
+      "options": ["auto", "en", "de"],
+      "default": "auto"
+    },
+    "analysisModel": {
+      "type": "string",
+      "title": "Analysis model",
+      "description": "Model of the block analysis agent.",
+      "default": "haiku"
+    },
+    "blockMinutes": {
+      "type": "number",
+      "title": "Block length in minutes",
+      "description": "Default length of a block when /learn gets no minutes (5 to 240).",
+      "default": 45
+    }
+  }
+}

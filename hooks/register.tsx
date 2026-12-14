@@ -1,0 +1,164 @@
+import type { Register } from 'claude-code';
+
+import {
+  CATEGORIES,
+  CONTEXT_SECTION,
+  PANE,
+  USAGE,
+  composeText,
+  exitRitual,
+  paneLines,
+  parkTexts,
+  parseCommand,
+  startReply,
+  statusText,
+} from './model';
+import {
+  finishBlock,
+  loadBlock,
+  patchBlock,
+  recordAnalysis,
+  resolveStorageDir,
+  resumeSession,
+  runningBlock,
+  startBlock,
+} from './block';
+import { logPrompt, parkEntries } from './prompts';
+import { recordObservation, recordProgress } from './tools';
+
+const OBSERVE_DESCRIPTION =
+  'Records what you observed in the learner\'s last answer. Call after every answer.';
+const PROGRESS_DESCRIPTION =
+  'Sets the stage or the goal of the learning block and appends a new concept to the concept chain. Call only when something changes.';
+
+export const register: Register = (on, options) => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'learn',
+      description: 'Start a learning block (learning-tunnel): /learn <topic> [minutes] · /learn stop',
+      argumentHint: '<topic> [minutes] | stop',
+    });
+    await $.tool.register({
+      name: 'learn_observe',
+      description: OBSERVE_DESCRIPTION,
+      isDeferred: false,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          category: { type: 'string', enum: [...CATEGORIES] },
+          concept: { type: 'string' },
+          evidence: { type: 'string', maxLength: 200 },
+          note: { type: 'string' },
+        },
+        required: ['category', 'concept', 'evidence'],
+      },
+    });
+    await $.tool.register({
+      name: 'learn_progress',
+      description: PROGRESS_DESCRIPTION,
+      isDeferred: false,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          stage: { type: 'string' },
+          concept: { type: 'string' },
+          builds_on: { type: 'string' },
+          goal: { type: 'string' },
+        },
+      },
+    });
+    await resumeSession($, await $.session.id());
+    return next(e);
+  });
+
+  on('command.run', { command: 'learn' }, async ($, e) => {
+    const sid = await $.session.id();
+    const command = parseCommand(e.args);
+    if (command.kind === 'usage') return { text: USAGE };
+
+    const running = await runningBlock($, sid);
+    if (command.kind === 'stop') {
+      if (!running) return { text: 'No learning block running.' };
+      await finishBlock($, sid);
+      return { text: 'Block ended. The analysis runs in the background.' };
+    }
+    if (command.kind === 'status') {
+      if (!running) return { text: USAGE };
+      await $.ui.open({ id: PANE, title: 'Tunnel' });
+      return { text: statusText(running, await $.clock.now()) };
+    }
+    if (running) {
+      return { text: statusText(running, await $.clock.now()) };
+    }
+    const storageDir = await resolveStorageDir($, options.storageDir);
+    const block = await startBlock($, sid, command.topic, command.minutes, storageDir);
+    await $.ui.open({ id: PANE, title: 'Tunnel' });
+    return { text: startReply(block, command.minutes) };
+  });
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command !== undefined) return next(e);
+    const sid = await $.session.id();
+    const block = await loadBlock($, sid);
+    if (block === undefined) return next(e);
+    const now = await $.clock.now();
+
+    const parked = parkTexts(e.text);
+    if (parked !== null) {
+      await parkEntries($, sid, block, parked, now);
+      return { drop: 'parked' };
+    }
+
+    let current = block;
+    if (!current.isEnded && now >= current.endsAt) {
+      current = (await finishBlock($, sid)) ?? current;
+    }
+    if (!current.isEnded) await logPrompt($, sid, current, e.text, now);
+
+    if (!current.pendingExitRitual) return next(e);
+    await patchBlock($, sid, (latest) => ({ ...latest, pendingExitRitual: false }));
+    return next({ ...e, context: [...(e.context ?? []), exitRitual(current)] });
+  }).catch((_, e, next) => next(e));
+
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e);
+    const block = await runningBlock($, await $.session.id());
+    if (block === undefined) return composed;
+    return {
+      sections: [
+        ...composed.sections,
+        { id: CONTEXT_SECTION, text: composeText(block), scope: 'session' },
+      ],
+    };
+  });
+
+  on('tool.call', { tool: 'mcp__learning-tunnel__learn_observe' }, async ($, e) => {
+    const args = e as unknown as Record<string, unknown>;
+    return recordObservation($, await $.session.id(), args, await $.clock.now());
+  }).catch(() => ({ deny: 'learning-tunnel: observation could not be saved.' }));
+
+  on('tool.call', { tool: 'mcp__learning-tunnel__learn_progress' }, async ($, e) => {
+    const args = e as unknown as Record<string, unknown>;
+    return recordProgress($, await $.session.id(), args, await $.clock.now());
+  }).catch(() => ({ deny: 'learning-tunnel: progress could not be saved.' }));
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId !== undefined) {
+      await recordAnalysis($, await $.session.id(), e.agentId, e.answer);
+    }
+    return next(e);
+  });
+
+  on('ui.render', { component: 'Pane', requestId: 'tunnel' }, async ($, e) => {
+    const { Box, Text } = $.ui.resolve(e);
+    const { value } = await $.state.get({ plugin: 'learning-tunnel', key: 'view' } as const);
+    const lines = paneLines(value ?? null, await $.clock.now());
+    return (
+      <Box flexDirection="column">
+        {lines.map((line) => (
+          <Text>{line}</Text>
+        ))}
+      </Box>
+    );
+  });
+};
