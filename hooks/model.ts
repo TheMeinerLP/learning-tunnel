@@ -1,4 +1,4 @@
-import type { Block, ChainItem, Lang, TunnelView } from '../types';
+import type { Block, ChainItem, LearningType, Lang, TunnelView } from '../types';
 import { strings } from './i18n';
 
 export const PANE = 'tunnel';
@@ -23,26 +23,62 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/** The presets: each has its own rules template. Any other learning type is a custom slug. */
+export const PRESET_TYPES = ['code', 'concept', 'language', 'method', 'math'] as const;
+export type PresetType = (typeof PRESET_TYPES)[number];
+
+/** A learning type is a slug: lower case letters, digits and hyphens, at most 30 characters. */
+const TYPE_SLUG = /^[a-z0-9-]{1,30}$/;
+
+export function isLearningType(value: string): value is LearningType {
+  return TYPE_SLUG.test(value);
+}
+
+export function isPresetType(value: string): value is PresetType {
+  return (PRESET_TYPES as readonly string[]).includes(value);
+}
+
 export type Command =
   | { kind: 'status' }
   | { kind: 'stop' }
   | { kind: 'usage' }
-  | { kind: 'start'; topic: string; minutes: number };
+  | { kind: 'start'; topic: string; minutes: number; type: LearningType | null };
 
-/** Reads the arguments of `/learn`: empty, `stop`, or `<topic> [minutes]`. */
+/** `type:<slug>` as one word: the slug, or `null` if the word is not a type prefix or the slug is invalid. */
+function typeOfPrefix(word: string): LearningType | null {
+  const match = /^type:(.*)$/i.exec(word);
+  if (match === null) return null;
+  const slug = (match[1] ?? '').toLowerCase();
+  return isLearningType(slug) ? slug : null;
+}
+
+/**
+ * Reads the arguments of `/learn`: empty, `stop`, or `<topic> [minutes] [type]`.
+ * The minutes are a number and may stand anywhere. The type is a `type:<slug>` word, or a
+ * preset word as the last word after the topic. Every other word is part of the topic.
+ */
 export function parseCommand(args: string, defaultMinutes: number = DEFAULT_MINUTES): Command {
   const words = args.trim().split(/\s+/).filter((word) => word !== '');
   if (words.length === 0) return { kind: 'status' };
   if (words.length === 1 && words[0]?.toLowerCase() === 'stop') return { kind: 'stop' };
+  const rest = [...words];
   let minutes = defaultMinutes;
-  const last = words[words.length - 1] ?? '';
-  if (words.length > 1 && /^\d+$/.test(last)) {
-    minutes = clampMinutes(Number(last));
-    words.pop();
+  const digitAt = rest.findLastIndex((word) => /^\d+$/.test(word));
+  if (words.length > 1 && digitAt !== -1) {
+    minutes = clampMinutes(Number(rest[digitAt]));
+    rest.splice(digitAt, 1);
   }
-  const topic = words.join(' ');
+  let type: LearningType | null = null;
+  const prefixAt = rest.findLastIndex((word) => typeOfPrefix(word) !== null);
+  if (prefixAt !== -1) {
+    type = typeOfPrefix(rest[prefixAt] ?? '');
+    rest.splice(prefixAt, 1);
+  } else if (rest.length > 1 && isPresetType((rest[rest.length - 1] ?? '').toLowerCase())) {
+    type = (rest.pop() ?? '').toLowerCase();
+  }
+  const topic = rest.join(' ');
   if (topic === '') return { kind: 'usage' };
-  return { kind: 'start', topic, minutes };
+  return { kind: 'start', topic, minutes, type };
 }
 
 export function clampMinutes(minutes: number): number {
@@ -144,12 +180,44 @@ export function summaryOf(markdown: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
+/**
+ * The learning type from the frontmatter of a topic file (`learning_type: <slug>`), or `null`
+ * if there is no valid one.
+ */
+export function readTopicType(markdown: string | null): LearningType | null {
+  if (markdown === null) return null;
+  const match = FRONTMATTER.exec(markdown);
+  const line = (match?.[1] ?? '').split(/\r?\n/).find((field) => /^learning_type:/.test(field));
+  const value = line?.slice('learning_type:'.length).trim() ?? '';
+  return isLearningType(value) ? value : null;
+}
+
+const FRONTMATTER = /^---\r?\n((?:[\s\S]*?\r?\n)?)---(?:\r?\n|$)/;
+
+/**
+ * The topic file with `learning_type: <type>` set in its frontmatter. Other fields and the body are kept.
+ * A file without frontmatter gets one; a missing file becomes a new one with the summary markers.
+ */
+export function withLearningType(markdown: string | null, type: LearningType): string {
+  const line = `learning_type: ${type}`;
+  if (markdown === null || markdown.trim() === '') {
+    return `---\n${line}\n---\n\n<!-- summary:start -->\n<!-- summary:end -->\n`;
+  }
+  const match = FRONTMATTER.exec(markdown);
+  if (match === null) return `---\n${line}\n---\n\n${markdown}`;
+  const fields = (match[1] ?? '').split(/\r?\n/).filter((field) => field !== '' && !/^learning_type:/.test(field));
+  const body = markdown.slice(match[0].length);
+  return `---\n${[...fields, line].join('\n')}\n---\n${body}`;
+}
+
 /** Context read at block start and kept for the block: the rules, then the summaries. */
 export function buildContext(
   topic: string,
   profile: string | null,
   topicState: string | null,
   rules: string | null,
+  topicRules: string | null,
+  type: LearningType | null,
 ): string {
   const profileSummary = profile === null ? null : summaryOf(profile);
   const stateSummary = topicState === null ? null : summaryOf(topicState);
@@ -157,12 +225,32 @@ export function buildContext(
     'Teaching rules (rules.md):',
     rules?.trim() || '(no rules file)',
     '',
+    'Topic rules (topics/<slug>.rules.md):',
+    topicRules?.trim() || '(no topic rules yet)',
+    '',
+    typeLine(type),
+    '',
     'Learner profile (summary):',
     profileSummary || '(no summary yet)',
     '',
     `State of the topic ${topic}:`,
     stateSummary || '(no concept state yet)',
   ].join('\n');
+}
+
+/** The learning type line of the tutor context: the type, a custom type, or the question to ask. */
+function typeLine(type: LearningType | null): string {
+  if (type === null) {
+    return 'Learning type: not set yet. Ask the learner once, in one line, which type the topic is (code, concept, language, method, math, or a word of their own), then call learn_progress with type.';
+  }
+  if (isPresetType(type)) return `Learning type: ${type}.`;
+  return `Learning type: ${type} (custom). Its topic rules file was seeded with a generic template: derive 3 to 6 rules that fit this type, ask the learner to confirm them in one line, then write them into the list of that file.`;
+}
+
+/** The rules template for a learning type: the preset's, or the generic one for a custom type. */
+export function templateOf(type: LearningType, lang: Lang): string {
+  const t = strings(lang);
+  return isPresetType(type) ? t.typeRules[type] : t.customTypeRules;
 }
 
 export function chainText(block: Block): string {
@@ -190,7 +278,8 @@ export function statusText(block: Block, now: number): string {
 export function startReply(block: Block, minutes: number, firstBlock: boolean): string {
   const t = strings(block.lang);
   const ritual = t.startRitual(block.topic, minutes, clockOf(block.endsAt));
-  return firstBlock ? `${ritual}\n${t.firstBlockLine}` : ritual;
+  const withProfile = firstBlock ? `${ritual}\n${t.firstBlockLine}` : ritual;
+  return block.learningType === null ? `${withProfile}\n${t.typeQuestion}` : withProfile;
 }
 
 /** True when the profile has no summary yet (missing, without markers, or empty between them). */

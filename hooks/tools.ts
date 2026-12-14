@@ -1,8 +1,8 @@
 import type { EngineInterface, ToolCallResult } from 'claude-code';
 
-import { CATEGORIES, EVIDENCE_MAX, filterText, jsonLine, truncate } from './model';
+import { CATEGORIES, EVIDENCE_MAX, filterText, isLearningType, jsonLine, truncate } from './model';
 import { patchBlock, runningBlock } from './block';
-import { appendText } from './storage';
+import { appendText, setTopicType } from './storage';
 
 type Args = Record<string, unknown>;
 
@@ -63,10 +63,16 @@ export async function recordProgress(
   const goal = text(args, 'goal');
   const concept = text(args, 'concept');
   const buildsOn = text(args, 'builds_on') ?? null;
+  const type = text(args, 'type');
+  if (type !== undefined && !isLearningType(type)) {
+    return deny('type must be 1 to 30 lowercase letters, digits or hyphens.');
+  }
+  if (type !== undefined) await setTopicType($, block.storageDir, block.slug, type, block.lang);
   await patchBlock($, sid, (current) => ({
     ...current,
     stage: stage ?? current.stage,
     goal: goal ?? current.goal,
+    learningType: type ?? current.learningType,
     chain:
       concept === undefined
         ? current.chain

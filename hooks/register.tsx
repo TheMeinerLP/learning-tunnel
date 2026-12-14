@@ -10,11 +10,12 @@ import {
   paneLines,
   parkTexts,
   parseCommand,
+  slugify,
   startReply,
   statusText,
 } from './model';
 import { strings } from './i18n';
-import { readText, storageFile } from './storage';
+import { readText, setTopicType, storageFile } from './storage';
 import { finishBlock, loadBlock, patchBlock, resumeSession, runningBlock, startBlock } from './block';
 import { recordAnalysis, resumePendingAnalyses } from './analysis';
 import { loadSettings } from './settings';
@@ -60,6 +61,7 @@ export const register: Register = (on, options) => {
           concept: { type: 'string' },
           builds_on: { type: 'string' },
           goal: { type: 'string' },
+          type: { type: 'string', description: 'Learning type of the topic: code, concept, language, method, math, or a custom slug (a-z, 0-9, -, max 30).' },
         },
       },
     });
@@ -89,6 +91,7 @@ export const register: Register = (on, options) => {
       return { text: statusText(running, await $.clock.now()) };
     }
     await resumePendingAnalyses($, sid, settings);
+    if (command.type !== null) await setTopicType($, settings.storageDir, slugify(command.topic), command.type, settings.language);
     const block = await startBlock($, sid, command.topic, command.minutes, settings);
     const profile = await readText($, storageFile.profile(settings.storageDir));
     await $.ui.open({ id: PANE, title: t.paneTitle });

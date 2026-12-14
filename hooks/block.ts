@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code';
 
 import type { Block } from '../types';
 import { requestAnalysis } from './analysis';
-import { buildContext, dayOf, slugify, statusLine, viewOf } from './model';
+import { buildContext, dayOf, readTopicType, slugify, statusLine, viewOf } from './model';
 import { readText, storageFile } from './storage';
 import { seedStorage, type Settings } from './settings';
 import { strings } from './i18n';
@@ -66,6 +66,8 @@ export async function startBlock(
   const rules = await readText($, storageFile.rules(storageDir));
   const profile = await readText($, storageFile.profile(storageDir));
   const topicState = await readText($, storageFile.topic(storageDir, slug));
+  const topicRules = await readText($, storageFile.topicRules(storageDir, slug));
+  const learningType = readTopicType(topicState);
   const block: Block = {
     blockId: `${slug}-${now}`,
     topic: topic.trim(),
@@ -80,10 +82,11 @@ export async function startBlock(
     parkedLast: [],
     lastPromptAt: null,
     logPath: storageFile.log(storageDir, dayOf(now), slug),
-    context: buildContext(topic.trim(), profile, topicState, rules),
+    context: buildContext(topic.trim(), profile, topicState, rules, topicRules, learningType),
     isEnded: false,
     pendingExitRitual: false,
     lang: settings.language,
+    learningType,
     agentId: null,
     analysis: 'none',
     summary: null,

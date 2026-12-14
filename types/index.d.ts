@@ -3,6 +3,12 @@
 /** The language of the user-facing texts. */
 export type Lang = 'en' | 'de';
 
+/**
+ * A learning type: a preset (`code`, `concept`, `language`, `method`, `math`) or a custom slug
+ * (lower case letters, digits and hyphens, at most 30 characters).
+ */
+export type LearningType = string;
+
 /** One concept in the concept chain, with the concept it builds on. */
 export type ChainItem = { concept: string; builds_on: string | null };
 
@@ -25,6 +31,7 @@ export type Block = {
   isEnded: boolean;
   pendingExitRitual: boolean;
   lang: Lang;
+  learningType: LearningType | null;
   agentId: string | null;
   analysis: 'none' | 'pending' | 'done' | 'failed';
   summary: string | null;

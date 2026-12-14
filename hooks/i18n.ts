@@ -42,10 +42,73 @@ export type Strings = {
   analysisDescription: (topic: string) => string;
   exitRitual: (topic: string, chain: string) => string;
   rulesTemplate: string;
+  /** The question in the start reply, when the topic has no learning type yet. */
+  typeQuestion: string;
+  /** Rules for each preset learning type, seeded into the topic's rules file. */
+  typeRules: Record<'code' | 'concept' | 'language' | 'method' | 'math', string>;
+  /** Rules seed for any other learning type: the tutor derives and confirms them. */
+  customTypeRules: string;
   profileTemplate: string;
   parkingTemplate: string;
   analysisBrief: (brief: AnalysisBrief) => string;
 };
+
+// The v1.0 default rules files, byte for byte. A rules file that still equals one of them is
+// replaced by the v1.1 default on the next block start; any edited file is left alone.
+export const LEGACY_RULES: Record<Lang, string> = {
+  en: [
+    '---',
+    'type: note',
+    '---',
+    '',
+    '# Teaching rules',
+    '',
+    'Edit this list to change how the tutor teaches. The tutor reads it at the start of each block.',
+    '',
+    '- One task per message, short.',
+    '- Do not mention unrelated projects.',
+    "- Every new explanation gets an analogy from the learner's world (from \"About me\") and its link to the previous concept, and says where the analogy breaks.",
+    '- Show a small diagram when structure matters.',
+    '- Every step ends in something concrete the learner can run or see.',
+    '- The learner types, the tutor reviews; the tutor does not do the work for them.',
+    '- Compiler and runtime errors are teaching moments: read them together.',
+    '',
+  ].join('\n'),
+  de: [
+    '---',
+    'type: note',
+    '---',
+    '',
+    '# Lehrregeln',
+    '',
+    'Diese Liste bestimmt, wie der Tutor lehrt. Der Tutor liest sie zu Beginn jedes Blocks. Bearbeite sie, wenn du etwas ändern willst.',
+    '',
+    '- Eine Aufgabe pro Nachricht, kurz.',
+    '- Keine anderen Projekte erwähnen.',
+    '- Jede neue Erklärung bekommt eine Analogie aus deiner Welt („Über mich“) und den Bezug zum vorigen Konzept, und sie sagt, wo die Analogie nicht mehr trägt.',
+    '- Ein kleines Diagramm zeigen, wenn Struktur zählt.',
+    '- Jeder Schritt endet mit etwas Konkretem, das du ausführen oder sehen kannst.',
+    '- Du tippst, der Tutor prüft; der Tutor macht die Arbeit nicht für dich.',
+    '- Compiler- und Laufzeitfehler sind Lernmomente: gemeinsam lesen.',
+    '',
+  ].join('\n'),
+};
+
+/** A rules file: frontmatter, a heading, an intro line and the list of rules. */
+function ruleFile(heading: string, intro: string, rules: readonly string[]): string {
+  return [
+    '---',
+    'type: note',
+    '---',
+    '',
+    `# ${heading}`,
+    '',
+    intro,
+    '',
+    ...rules.map((rule) => `- ${rule}`),
+    '',
+  ].join('\n');
+}
 
 const EN: Strings = {
   commandDescription: 'Start a learning block (learning-tunnel): /learn <topic> [minutes] · /learn stop',
@@ -88,24 +151,78 @@ const EN: Strings = {
       'Ask the learner three recall questions about the concepts of this block. Close with one line: where you start next time.',
       'Introduce no new concepts.',
     ].join('\n'),
-  rulesTemplate: [
-    '---',
-    'type: note',
-    '---',
-    '',
-    '# Teaching rules',
-    '',
-    'Edit this list to change how the tutor teaches. The tutor reads it at the start of each block.',
-    '',
-    '- One task per message, short.',
-    '- Do not mention unrelated projects.',
-    "- Every new explanation gets an analogy from the learner's world (from \"About me\") and its link to the previous concept, and says where the analogy breaks.",
-    '- Show a small diagram when structure matters.',
-    '- Every step ends in something concrete the learner can run or see.',
-    '- The learner types, the tutor reviews; the tutor does not do the work for them.',
-    '- Compiler and runtime errors are teaching moments: read them together.',
-    '',
-  ].join('\n'),
+  rulesTemplate: ruleFile(
+    'Teaching rules',
+    'Edit this list to change how the tutor teaches. The tutor reads it at the start of each block. Topic rules add to it.',
+    [
+      'One task per message, short.',
+      'Do not mention unrelated projects.',
+      "Every new idea gets an analogy from the learner's world (from \"About me\") and its link to the previous idea, and says where the analogy breaks.",
+      'Show a small diagram when structure matters.',
+      'Every step ends in something concrete the learner can do or see.',
+      'The learner does the work, the tutor reviews; the tutor does not do the work for them.',
+      'Start with the due reviews, before any new material.',
+    ],
+  ),
+  typeQuestion:
+    'Which learning type is this topic? code, concept, language, method, math, or a word of your own.',
+  typeRules: {
+    code: ruleFile(
+      'Topic rules: code',
+      'Edit this list to change how the tutor teaches this topic. It is read at the start of each block.',
+      [
+        'The learner types the code; the tutor reviews it and does not write it for them.',
+        'Compiler and runtime errors are teaching moments: read them together, line by line.',
+        'Every step ends in something that runs.',
+        'Before each code sample, say which concept it shows.',
+      ],
+    ),
+    concept: ruleFile(
+      'Topic rules: concept',
+      'Edit this list to change how the tutor teaches this topic. It is read at the start of each block.',
+      [
+        'Start with a diagram of the idea.',
+        'Give a counter-example: a case where the idea does not hold.',
+        'The learner explains the idea back in their own words before the next one.',
+        'Connect the idea to a system the learner already knows.',
+      ],
+    ),
+    language: ruleFile(
+      'Topic rules: language',
+      'Edit this list to change how the tutor teaches this topic. It is read at the start of each block.',
+      [
+        'Teach in small portions: three to five new items per step.',
+        'Recall before re-reading: ask for the items first.',
+        'Prefer example sentences over word lists.',
+        'Keep writing systems apart (for example kana and kanji) and say which one is in use.',
+        'Add every new item to the review queue.',
+      ],
+    ),
+    method: ruleFile(
+      'Topic rules: method',
+      'Edit this list to change how the tutor teaches this topic. It is read at the start of each block.',
+      [
+        'Give one short definition, then apply it to a real case from the learner\'s own work.',
+        'Challenge decisions: ask why, for example "why is this a Must?".',
+        'End with edge cases and when not to use the method.',
+      ],
+    ),
+    math: ruleFile(
+      'Topic rules: math',
+      'Edit this list to change how the tutor teaches this topic. It is read at the start of each block.',
+      [
+        'Show a worked example first, then the learner solves a similar one alone.',
+        'Classify each mistake (sign, algebra, concept, notation, and so on).',
+        'Ask for the reasoning, not only the result.',
+        'Write formulas in plain Unicode or simple ASCII.',
+      ],
+    ),
+  },
+  customTypeRules: ruleFile(
+    'Topic rules: custom type',
+    "This is a custom learning type. Derive 3 to 6 teaching rules that fit it, ask the learner to confirm them in one line, then write them into this file's list.",
+    [],
+  ),
   profileTemplate: [
     '---',
     'type: note',
@@ -204,24 +321,78 @@ const DE: Strings = {
       'Stelle dem Nutzer drei Abruffragen zu den Konzepten dieses Blocks. Schließe mit einer Zeile: hier steigst du nächstes Mal ein.',
       'Führe keine neuen Konzepte ein.',
     ].join('\n'),
-  rulesTemplate: [
-    '---',
-    'type: note',
-    '---',
-    '',
-    '# Lehrregeln',
-    '',
-    'Diese Liste bestimmt, wie der Tutor lehrt. Der Tutor liest sie zu Beginn jedes Blocks. Bearbeite sie, wenn du etwas ändern willst.',
-    '',
-    '- Eine Aufgabe pro Nachricht, kurz.',
-    '- Keine anderen Projekte erwähnen.',
-    '- Jede neue Erklärung bekommt eine Analogie aus deiner Welt („Über mich“) und den Bezug zum vorigen Konzept, und sie sagt, wo die Analogie nicht mehr trägt.',
-    '- Ein kleines Diagramm zeigen, wenn Struktur zählt.',
-    '- Jeder Schritt endet mit etwas Konkretem, das du ausführen oder sehen kannst.',
-    '- Du tippst, der Tutor prüft; der Tutor macht die Arbeit nicht für dich.',
-    '- Compiler- und Laufzeitfehler sind Lernmomente: gemeinsam lesen.',
-    '',
-  ].join('\n'),
+  rulesTemplate: ruleFile(
+    'Lehrregeln',
+    'Diese Liste bestimmt, wie der Tutor lehrt. Der Tutor liest sie zu Beginn jedes Blocks. Themenregeln ergänzen sie.',
+    [
+      'Eine Aufgabe pro Nachricht, kurz.',
+      'Keine anderen Projekte erwähnen.',
+      'Jede neue Idee bekommt eine Analogie aus deiner Welt („Über mich“) und den Bezug zur vorigen Idee, und sie sagt, wo die Analogie nicht mehr trägt.',
+      'Ein kleines Diagramm zeigen, wenn Struktur zählt.',
+      'Jeder Schritt endet mit etwas Konkretem, das du tun oder sehen kannst.',
+      'Du arbeitest, der Tutor prüft; der Tutor macht die Arbeit nicht für dich.',
+      'Mit den fälligen Wiederholungen beginnen, vor neuem Stoff.',
+    ],
+  ),
+  typeQuestion:
+    'Welcher Lerntyp ist das Thema? code, concept, language, method, math oder ein eigenes Wort.',
+  typeRules: {
+    code: ruleFile(
+      'Themenregeln: code',
+      'Diese Liste bestimmt, wie der Tutor dieses Thema lehrt. Sie wird zu Beginn jedes Blocks gelesen.',
+      [
+        'Der Lernende tippt den Code; der Tutor prüft ihn und schreibt ihn nicht für ihn.',
+        'Compiler- und Laufzeitfehler sind Lernmomente: gemeinsam lesen, Zeile für Zeile.',
+        'Jeder Schritt endet mit etwas, das läuft.',
+        'Vor jedem Codebeispiel sagen, welches Konzept es zeigt.',
+      ],
+    ),
+    concept: ruleFile(
+      'Themenregeln: concept',
+      'Diese Liste bestimmt, wie der Tutor dieses Thema lehrt. Sie wird zu Beginn jedes Blocks gelesen.',
+      [
+        'Mit einem Diagramm der Idee beginnen.',
+        'Ein Gegenbeispiel zeigen: ein Fall, in dem die Idee nicht gilt.',
+        'Der Lernende erklärt die Idee in eigenen Worten zurück, bevor es weitergeht.',
+        'Die Idee mit einem System verbinden, das der Lernende schon kennt.',
+      ],
+    ),
+    language: ruleFile(
+      'Themenregeln: language',
+      'Diese Liste bestimmt, wie der Tutor dieses Thema lehrt. Sie wird zu Beginn jedes Blocks gelesen.',
+      [
+        'In kleinen Portionen lehren: drei bis fünf neue Elemente pro Schritt.',
+        'Abruf vor Wiederlesen: die Elemente zuerst abfragen.',
+        'Beispielsätze vor Wortlisten.',
+        'Schriftsysteme getrennt halten (etwa Kana und Kanji) und sagen, welches gerade gilt.',
+        'Jedes neue Element in die Wiederholungsliste aufnehmen.',
+      ],
+    ),
+    method: ruleFile(
+      'Themenregeln: method',
+      'Diese Liste bestimmt, wie der Tutor dieses Thema lehrt. Sie wird zu Beginn jedes Blocks gelesen.',
+      [
+        'Eine kurze Definition geben, dann auf einen echten Fall aus der eigenen Arbeit anwenden.',
+        'Entscheidungen hinterfragen: nachfragen, warum, z. B. „Warum ist das ein Must?“',
+        'Mit Randfällen enden und damit, wann man die Methode nicht einsetzt.',
+      ],
+    ),
+    math: ruleFile(
+      'Themenregeln: math',
+      'Diese Liste bestimmt, wie der Tutor dieses Thema lehrt. Sie wird zu Beginn jedes Blocks gelesen.',
+      [
+        'Zuerst ein durchgerechnetes Beispiel zeigen, dann löst der Lernende ein ähnliches allein.',
+        'Jeden Fehler einordnen (Vorzeichen, Algebra, Konzept, Notation und so weiter).',
+        'Nach der Begründung fragen, nicht nur nach dem Ergebnis.',
+        'Formeln in einfachem Unicode oder ASCII schreiben.',
+      ],
+    ),
+  },
+  customTypeRules: ruleFile(
+    'Themenregeln: eigener Lerntyp',
+    'Dies ist ein eigener Lerntyp. Leite 3 bis 6 Lehrregeln ab, die dazu passen, lass den Lernenden sie mit einem Satz bestätigen und schreibe sie dann in die Liste dieser Datei.',
+    [],
+  ),
   profileTemplate: [
     '---',
     'type: note',
