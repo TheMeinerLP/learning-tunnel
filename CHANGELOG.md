@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/TheMeinerLP/learning-tunnel/compare/v1.0.0...v1.1.0) (2026-12-14)
+
+
+### Features
+
+* **types:** add learning types, topic rules and spaced review ([#6](https://github.com/TheMeinerLP/learning-tunnel/issues/6)) ([9338696](https://github.com/TheMeinerLP/learning-tunnel/commit/9338696254f735f0a35710ddb26a7c804a925ffc))
+
+
+### Bug Fixes
+
+* **tools:** return text results from tutor tools ([#3](https://github.com/TheMeinerLP/learning-tunnel/issues/3)) ([e834636](https://github.com/TheMeinerLP/learning-tunnel/commit/e8346369fca68095fbe228f0f6cf7d086a529034))
+
+
+### Documentation
+
+* **spec:** add v1.1 and v1.2 designs and plans ([#4](https://github.com/TheMeinerLP/learning-tunnel/issues/4)) ([b7769d2](https://github.com/TheMeinerLP/learning-tunnel/commit/b7769d20f16a80aef2366930e7714f173ac70e6b))
+
 ## 1.0.0 (2026-12-14)
 
 
