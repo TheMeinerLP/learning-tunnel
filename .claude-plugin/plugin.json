@@ -1,6 +1,6 @@
 {
   "name": "learning-tunnel",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "description": "Time-boxed learning blocks for Claude Code: observed prompts, a parking lot, a cockpit pane and a block analysis.",
   "author": {
     "name": "TheMeinerLP"
