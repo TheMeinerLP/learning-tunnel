@@ -39,7 +39,12 @@ No configuration is required. Settings are optional (see below).
 /learn rust type:code          sets the type; also works for custom types
 /learn                         show the running block and open the pane
 /learn stop                    end the block now
+/learn profile                 write the profile card and open the pane with its bars
+/learn compare <path>          compare your profile card with another learner's card
 ```
+
+`profile` and `compare` as the first word are reserved, so a topic cannot start with
+those words.
 
 The minutes may stand anywhere after the topic. The type is optional: a preset word
 (`code`, `concept`, `language`, `method`, `math`) as the last word, or `type:<slug>`
@@ -105,7 +110,64 @@ writes this file; the analysis only reads it.
 
 At block start, up to 10 due items, oldest first, are put to the tutor's context. The
 tutor asks them first, one at a time, before any new material. The pane shows
-`Reviews due: n` for the topic and updates after each recall.
+`Reviews due: n` for the topic and updates after each recall. Before each recall the
+tutor asks how sure you are, from 1 to 5, and stores that confidence with the result.
+
+## Learning profile
+
+The profile describes how you learn, in eight axes. Each axis is a score from 0 to 100,
+computed by a fixed formula in the mod, not by the model. The same logs give the same
+scores, so two learners' cards can be compared. The profile measures behaviour, not
+learning styles: it does not sort you into a type such as "visual learner" or VARK,
+because the evidence for those labels is weak.
+
+**Window.** The axes use your last 10 blocks by start time, across all topics. Rates per
+hour use the summed actual minutes of those blocks. Reviews count when their date falls
+between the day of the first block in the window and today.
+
+| Axis | Measures | Formula (0 to 100, rounded) | Minimum `n` |
+|---|---|---|---|
+| Retention | recall of items in the review queue | recalled ÷ all review results × 100 | 5 review results |
+| Focus | staying on the block | 100 × max(0, 1 − (drifted + parked) per hour ÷ 10) | 1 hour |
+| Accuracy | understanding without mistakes | 100 × understood ÷ (understood + mistake + misconception) | 8 observations |
+| Curiosity | asking why | min(100, why-questions per hour × 20) | 1 hour |
+| Transfer | applying an idea to a new case | 100 × transfer-succeeded ÷ (succeeded + failed) | 3 attempts |
+| Analogy response | how analogies land | 100 × analogy-landed ÷ (landed + missed) | 3 analogies |
+| Persistence | recovering from frustration, finishing blocks | 50 × (share of frustrated moments followed by `understood` or `flow` in the same block) + 50 × (share of blocks not ended early) | 3 blocks |
+| Calibration | whether your confidence matches your recall | 100 × (1 − mean of ((confidence − 1) ÷ 4 − recalled)²) over rated recalls | 5 rated recalls |
+
+`n` is the sample size behind the score: results, observations, attempts or blocks. For
+Focus and Curiosity it is hours. If an axis has fewer samples than its minimum, its
+score is `–`, drawn as a gap in the chart. It is never 0. Persistence counts as fully
+recovered when there is no frustration at all. Calibration uses only recalls that you
+rated; a recall without a confidence is left out. Blocks logged before v1.2 have no
+`parked` count and count as 0 for Focus.
+
+**What a card contains.** `profile-card.json` holds the schema and version numbers, the
+time it was made, the window (blocks and hours), the eight axes with score and `n`, the
+same axes per learning type (the type's slug, such as `code`), the number of each mistake
+kind as the tutor named it, and your name if you set `profileName`. `profile-card.svg` is
+the radar chart of the same numbers.
+
+**What a card does not contain.** No prompt text, no parked thoughts, no observation
+quotes, no block goals and no topic names. A card is numbers and counts only.
+
+The card is written after each analysis and by `/learn profile`. Writing it calls no model.
+
+**Cockpit bars.** Below the block view, the pane shows one bar per axis, for example
+`Retention ▇▇▇▇▇▇▇░░░ 72`. A `–` marks an axis without enough data. The bars come from
+the last written card and refresh whenever a card is written.
+
+**Comparing two cards.** `/learn compare <path>` reads another learner's
+`profile-card.json`. A path starting with `~` is taken from your home folder; any other
+relative path is taken from `storageDir`. The other card is checked first: it must be
+readable, a learning profile card, and have the same `schemaVersion` and `formulaVersion`
+as this mod writes (both 1). Otherwise the reply says why and nothing is drawn. If it
+passes, the mod writes `profile-compare.svg` with your card and theirs in two colours
+(blue and vermilion, which stay distinguishable for colour-blind readers), a legend with
+both names, and both values in each axis label, for example `100 | 40`. The reply lists
+the three axes with the largest differences. Axes with no score on one side are skipped.
+Cards are compared by axis, so a card made in German compares with one made in English.
 
 ## Observation categories
 
@@ -114,7 +176,7 @@ neutral:
 
 `understood`, `misconception`, `mistake`, `recall-succeeded`, `recall-failed`,
 `analogy-landed`, `analogy-missed`, `visual-helped`, `why-question`, `drifted`,
-`frustrated`, `flow`.
+`frustrated`, `flow`, `transfer-succeeded`, `transfer-failed`.
 
 A `mistake` can carry a `kind` of up to 40 characters that names it, for example `sign`,
 `particle` or `compiler`. The old category `compiler-error` is still accepted and is
@@ -135,6 +197,7 @@ Set these in the plugin options. All are optional.
 | `language` | `auto` | `auto`, `en` or `de` |
 | `analysisModel` | `haiku` | Model of the block analysis agent |
 | `blockMinutes` | `45` | Default block length when `/learn` gets no minutes (5 to 240) |
+| `profileName` | empty | Name on the profile card and chart. Empty means none; the chart then says "Learner" |
 
 ## Storage layout
 
@@ -147,6 +210,9 @@ rules.md                            teaching rules for all topics (editable)
 parking.md                          parked thoughts, append only
 logs/<YYYY-MM-DD> <slug>.jsonl      prompts, observations and progress of blocks, append only
 reports/<YYYY-MM-DD>-<HHMM> <slug>.md   one report per block, named by its start time
+profile-card.json                   learning profile card: numbers and counts only (written)
+profile-card.svg                    radar chart of the profile card (written)
+profile-compare.svg                 overlay of your card and another card (written by /learn compare)
 .analysis.lock                      present only while an analysis holds the lock
 ```
 
@@ -174,12 +240,13 @@ show up in the vault too, so exclude `logs/` from search or sync if you prefer.
 Each block ends with one analysis run on `analysisModel` (default `haiku`). The agent
 reads the block's log, the profile, the topic file, the review queue of the topic, and the
 last three reports of the topic. Blocks cost nothing while they run, because logging calls no model.
+The profile axes and the card are computed without a model, too.
 
-## Not in v1.1
+## Not in v1.2
 
-- A learning profile and radar across topics come in v1.2.
-- Books and scripts as sources, and exam dates, come in v1.2.
-- Mock exams and rendered formulas come later.
+- Books and scripts as sources, exam dates and mock exams come in v1.3.
+- Rendered formulas come later.
+- Showing the radar chart inside the terminal is a possible later option.
 
 ## Limitations
 
