@@ -78,6 +78,8 @@ test('learn_observe appends a JSON line to the block log', { options: OPTIONS },
   } as never);
 
   expect(answer.deny).toBeUndefined();
+  // MCP tool results must be text: an object fails the engine's output schema.
+  expect(typeof answer.result).toBe('string');
   expect(logLines(files, LOG).find((entry) => entry.type === 'observation')).toMatchObject({
     type: 'observation',
     category: 'understood',
@@ -162,6 +164,7 @@ test('learn_progress sets the stage and extends the concept chain', { options: O
   } as never);
 
   expect(answer.deny).toBeUndefined();
+  expect(typeof answer.result).toBe('string');
   expect(store.get(`learning-tunnel:block:${SESSION}`)).toMatchObject({
     stage: 'Ownership',
     chain: [{ concept: 'ownership', builds_on: 'struct' }],
