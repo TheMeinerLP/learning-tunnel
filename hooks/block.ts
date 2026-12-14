@@ -194,6 +194,7 @@ export async function finishBlock(
       plannedMinutes,
       actualMinutes,
       endedEarly,
+      parked: current.parked,
     }),
   );
   const ended: Block = { ...current, isEnded: true, pendingExitRitual: true };

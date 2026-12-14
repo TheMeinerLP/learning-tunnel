@@ -72,6 +72,8 @@ type BlockInfo = {
   start: number;
   minutes: number;
   endedEarly: boolean;
+  /** Thoughts parked during the block. Block lines from before v1.2 have none: 0. */
+  parked: number;
   learningType: LearningType | null;
 };
 
@@ -89,6 +91,7 @@ function blockInfoOf(entry: LogEntry): BlockInfo | undefined {
     start: Number(match[1]),
     minutes: typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? minutes : 0,
     endedEarly: entry.endedEarly === true,
+    parked: typeof entry.parked === 'number' && Number.isInteger(entry.parked) && entry.parked > 0 ? entry.parked : 0,
     learningType: typeof type === 'string' && isLearningType(type) ? type : null,
   };
 }
@@ -167,8 +170,10 @@ function axesOf(scope: Scope, reviews: readonly ReviewFile[], today: string): Ax
   const recalled = results.filter((result) => result.recalled).length;
   const retention = { score: scoreIf(results.length >= 5, () => percent(recalled, results.length)), n: results.length };
 
-  // Focus: drifted per hour, 10 per hour costs everything. Minimum 1 hour.
-  const focusScore = scoreIf(hours >= 1, () => 100 * Math.max(0, 1 - count('drifted') / hours / 10));
+  // Focus: (drifted + parked) per hour, 10 per hour costs everything. Minimum 1 hour.
+  const parked = scope.blocks.reduce((sum, block) => sum + block.parked, 0);
+  const distractions = count('drifted') + parked;
+  const focusScore = scoreIf(hours >= 1, () => 100 * Math.max(0, 1 - distractions / hours / 10));
   const focus = { score: focusScore, n: round1(hours) };
 
   // Accuracy: understood ÷ (understood + mistake + misconception). Minimum 8 observations.

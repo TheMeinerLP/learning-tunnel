@@ -24,12 +24,12 @@ const STYLE = [
   '.sub{fill:#4b5563;font-size:11px}',
   '.grid{fill:none;stroke:#9ca3af;stroke-width:1}',
   '.spoke{stroke:#9ca3af;stroke-width:1}',
-  '.card0{fill:#6b7280;fill-opacity:.25;stroke:#374151;stroke-width:2}',
+  '.card0{fill:#6b7280;fill-opacity:.18;stroke:#374151;stroke-width:2}',
   '.run0{fill:none;stroke:#374151;stroke-width:2}',
   '.dot0{fill:#374151}',
   '@media (prefers-color-scheme: dark){',
   '.ttl,.lbl{fill:#e5e7eb}.sub{fill:#9ca3af}.grid,.spoke{stroke:#6b7280}',
-  '.card0{fill:#9ca3af;fill-opacity:.3;stroke:#e5e7eb}.run0{stroke:#e5e7eb}.dot0{fill:#e5e7eb}',
+  '.card0{fill:#9ca3af;fill-opacity:.2;stroke:#e5e7eb}.run0{stroke:#e5e7eb}.dot0{fill:#e5e7eb}',
   '}',
 ].join('');
 

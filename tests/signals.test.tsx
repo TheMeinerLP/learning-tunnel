@@ -123,6 +123,19 @@ test('block_line_logged_at_end_with_actual_minutes', { options: OPTIONS }, async
   });
 });
 
+test('block_line_carries_parked_count', { options: OPTIONS }, async ($, on) => {
+  const { files, clock } = arrange(on);
+  await startSession($);
+  await learn($, 'rust 45');
+  await typed($, 'park: first thought');
+  await typed($, 'park: second thought');
+  await clock.advance(20 * MINUTE);
+
+  await learn($, 'stop');
+
+  expect(logLines(files, LOG).find((entry) => entry.type === 'block')).toMatchObject({ parked: 2 });
+});
+
 test('transfer_categories_accepted', { options: OPTIONS }, async ($, on) => {
   const { files } = arrange(on);
   await startSession($);

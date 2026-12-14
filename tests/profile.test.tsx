@@ -124,6 +124,14 @@ test('analogy_is_landed_share', () => {
   expect(computeAxes(entries, [], 10, TODAY).analogy).toEqual({ score: 75, n: 4 });
 });
 
+test('focus_counts_parked_from_block_line', () => {
+  // Two hours, three thoughts: one drift, and two parked thoughts on the first block line only.
+  // The second block line has no parked field (a v1.1 line) and counts 0: 3 per 2 hours is 1.5 per hour, so 100 × (1 − 1.5 ÷ 10) = 85.
+  const entries = [blockLine(0, 60, { parked: 2 }), blockLine(1, 60), obs(1, 'drifted')];
+
+  expect(computeAxes(entries, [], 10, TODAY).focus).toEqual({ score: 85, n: 2 });
+});
+
 test('persistence_is_recovery_and_blocks_not_early', () => {
   // Frustration recovered in one of two blocks: 50 × 0.5 = 25. Two of three blocks not ended early: 50 × 2/3 = 33.3.
   const entries = [
@@ -279,6 +287,25 @@ test('svg_gap_for_null_axis_breaks_the_shape', () => {
   expect(svg).not.toContain('<polygon class="card0"');
   expect(svg).toContain('<polyline class="run0"');
   expect(svg).toContain('–');
+});
+
+test('full_card_polygon_has_fill', () => {
+  const svg = radarSvg([cardWith(allAxes(70))], 'en');
+  const opacity = /\.card0\{[^}]*fill-opacity:([\d.]+)/.exec(svg)?.[1];
+
+  expect(svg).toMatch(/<polygon class="card0" points="[^"]+"\/>/);
+  expect(opacity, 'the card rule sets a fill opacity').toBeDefined();
+  expect(Number(opacity)).toBeGreaterThanOrEqual(0.15);
+  expect(Number(opacity)).toBeLessThanOrEqual(0.2);
+  expect(svg).toMatch(/\.card0\{[^}]*stroke:/);
+});
+
+test('incomplete_card_has_open_segments_without_fill', () => {
+  const svg = radarSvg([cardWith({ ...allAxes(70), focus: { score: null, n: 0 } })], 'en');
+
+  expect(svg).not.toContain('<polygon class="card0"');
+  expect(svg).toMatch(/<polyline class="run0" points="[^"]+"\/>/);
+  expect(svg).toMatch(/\.run0\{fill:none/);
 });
 
 test('svg_labels_follow_language', () => {
