@@ -202,12 +202,13 @@ test('an active block adds the tutor section with the profile and the rules', { 
 });
 
 test('the command reads minutes and stop from its arguments', () => {
-  expect(parseCommand('rust 30')).toEqual({ kind: 'start', topic: 'rust', minutes: 30 });
-  expect(parseCommand('rust')).toEqual({ kind: 'start', topic: 'rust', minutes: 45 });
+  expect(parseCommand('rust 30')).toEqual({ kind: 'start', topic: 'rust', minutes: 30, type: null });
+  expect(parseCommand('rust')).toEqual({ kind: 'start', topic: 'rust', minutes: 45, type: null });
   expect(parseCommand('Architecture Hexagonal 2')).toEqual({
     kind: 'start',
     topic: 'Architecture Hexagonal',
     minutes: 5,
+    type: null,
   });
   expect(parseCommand('stop')).toEqual({ kind: 'stop' });
   expect(parseCommand('')).toEqual({ kind: 'status' });

@@ -166,3 +166,41 @@ test('brief_lists_only_last_three_reports', { options: OPTIONS }, async ($, on) 
   expect(prompt).not.toContain('2026-12-01-1000 rust.md');
   expect(prompt).not.toContain('2026-12-06-1000 other.md');
 });
+
+test('brief_asks_for_per_type_sections', { options: OPTIONS }, async ($, on) => {
+  const { seen, clock } = arrange(on);
+  await startSession($);
+  await learn($, 'rust 5');
+
+  await clock.advance(FIVE_MINUTES);
+
+  const prompt = seen.spawns[0]?.prompt ?? '';
+  expect(prompt).toContain('"What works" and "Recurring problems"');
+  expect(prompt).toContain('Group "What works" and "Recurring problems" by learning type');
+  expect(prompt).toContain('one subsection per learning type that has had blocks');
+  expect(prompt).toContain('learner-wide summary first');
+});
+
+test('brief_names_learning_type', { options: OPTIONS }, async ($, on) => {
+  const { seen, clock } = arrange(on);
+  await startSession($);
+  await learn($, 'rust 5 code');
+
+  await clock.advance(FIVE_MINUTES);
+
+  const prompt = seen.spawns[0]?.prompt ?? '';
+  expect(prompt).toContain('Learning type of this block: code.');
+});
+
+test('brief_forbids_editing_reviews_file', { options: OPTIONS }, async ($, on) => {
+  const { seen, clock } = arrange(on);
+  await startSession($);
+  await learn($, 'rust 5');
+
+  await clock.advance(FIVE_MINUTES);
+
+  const prompt = seen.spawns[0]?.prompt ?? '';
+  expect(prompt).toContain(`${STORAGE}/topics/rust.reviews.json`);
+  expect(prompt).toContain('Never edit the reviews file');
+  expect(prompt).toContain('Name the review items that keep failing');
+});

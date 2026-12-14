@@ -1,8 +1,11 @@
 import type { EngineInterface, ToolCallResult } from 'claude-code';
 
-import { CATEGORIES, EVIDENCE_MAX, filterText, jsonLine, truncate } from './model';
+import { COMPILER_ALIAS, CATEGORIES, EVIDENCE_MAX, KIND_MAX, dayOf, filterText, isLearningType, jsonLine, truncate } from './model';
 import { patchBlock, runningBlock } from './block';
-import { appendText } from './storage';
+import { strings } from './i18n';
+import { REVIEW_KINDS, addReview, recordReview, type ReviewReply } from './reviews';
+import type { ReviewItem } from '../types';
+import { appendText, setTopicType, storageFile } from './storage';
 
 type Args = Record<string, unknown>;
 
@@ -24,14 +27,18 @@ export async function recordObservation(
 ): Promise<ToolCallResult> {
   const block = await runningBlock($, sid);
   if (!block) return deny('No learning block running: observation not saved.');
-  const category = text(args, 'category');
+  const given = text(args, 'category');
+  // The old compiler category is accepted and stored as a mistake of kind compiler.
+  const alias = given === COMPILER_ALIAS;
+  const category = alias ? 'mistake' : given;
   if (category === undefined || !(CATEGORIES as readonly string[]).includes(category)) {
-    return deny(`category must be one of ${CATEGORIES.join(', ')}.`);
+    return deny(`category must be one of ${CATEGORIES.join(', ')}, or ${COMPILER_ALIAS}.`);
   }
   const concept = text(args, 'concept');
   if (concept === undefined) return deny('concept is missing.');
   const evidence = filterText(truncate(text(args, 'evidence') ?? '', EVIDENCE_MAX));
   const note = text(args, 'note');
+  const kind = alias ? 'compiler' : truncate(text(args, 'kind') ?? '', KIND_MAX);
   await appendText(
     $,
     block.logPath,
@@ -44,10 +51,42 @@ export async function recordObservation(
       category,
       concept,
       evidence,
+      ...(kind === '' ? {} : { kind }),
       ...(note === undefined ? {} : { note: filterText(note) }),
     }),
   );
   return ok;
+}
+
+/** `learn_review`: adds an item to the topic's review queue, or records a recall for one. */
+export async function recordReviewCall(
+  $: EngineInterface,
+  sid: string,
+  args: Args,
+  now: number,
+): Promise<ToolCallResult> {
+  const block = await runningBlock($, sid);
+  if (!block) return deny(strings('en').reviewRefusal.noBlock);
+  const t = strings(block.lang);
+  const action = text(args, 'action');
+  const item = text(args, 'item');
+  if (action !== 'add' && action !== 'result') return deny(t.reviewRefusal.actionInvalid);
+  if (item === undefined) return deny(t.reviewRefusal.itemMissing);
+  const path = storageFile.reviews(block.storageDir, block.slug);
+  const today = dayOf(now);
+  let reply: ReviewReply;
+  if (action === 'add') {
+    const kind = text(args, 'kind') ?? '';
+    if (!(REVIEW_KINDS as readonly string[]).includes(kind)) return deny(t.reviewRefusal.kindInvalid);
+    reply = await addReview($, path, block.lang, item, kind as ReviewItem['kind'], today);
+  } else {
+    if (typeof args.recalled !== 'boolean') return deny(t.reviewRefusal.recalledInvalid);
+    reply = await recordReview($, path, block.lang, item, args.recalled, today);
+  }
+  if ('refusal' in reply) return deny(reply.refusal);
+  const reviewsDue = reply.file.items.filter((entry) => entry.due <= today).length;
+  await patchBlock($, sid, (current) => ({ ...current, reviewsDue }));
+  return { result: reply.answer };
 }
 
 /** `learn_progress`: sets the stage, the goal or a concept and appends the concept to the chain. */
@@ -63,10 +102,16 @@ export async function recordProgress(
   const goal = text(args, 'goal');
   const concept = text(args, 'concept');
   const buildsOn = text(args, 'builds_on') ?? null;
+  const type = text(args, 'type');
+  if (type !== undefined && !isLearningType(type)) {
+    return deny('type must be 1 to 30 lowercase letters, digits or hyphens.');
+  }
+  if (type !== undefined) await setTopicType($, block.storageDir, block.slug, type, block.lang);
   await patchBlock($, sid, (current) => ({
     ...current,
     stage: stage ?? current.stage,
     goal: goal ?? current.goal,
+    learningType: type ?? current.learningType,
     chain:
       concept === undefined
         ? current.chain

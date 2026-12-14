@@ -2,8 +2,8 @@ import type { EngineInterface } from 'claude-code';
 
 import type { Lang } from '../types';
 import { DEFAULT_MINUTES, clampMinutes } from './model';
-import { detectLanguage, strings } from './i18n';
-import { storageFile } from './storage';
+import { LEGACY_RULES, detectLanguage, strings } from './i18n';
+import { storageFile, updateText } from './storage';
 
 export type Settings = {
   storageDir: string;
@@ -81,4 +81,8 @@ export async function seedStorage($: EngineInterface, settings: Settings): Promi
   for (const [path, text] of defaults) {
     await $.fs.write(path, text, { ifVersion: 0 });
   }
+  // A v1.0 rules file that was never edited is replaced by the v1.1 default. Any other content stays.
+  await updateText($, storageFile.rules(settings.storageDir), (current) =>
+    current !== null && (current === LEGACY_RULES.en || current === LEGACY_RULES.de) ? t.rulesTemplate : null,
+  );
 }

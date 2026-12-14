@@ -2,6 +2,7 @@ import type { Register } from 'claude-code';
 
 import {
   CATEGORIES,
+  COMPILER_ALIAS,
   CONTEXT_SECTION,
   PANE,
   composeText,
@@ -10,21 +11,25 @@ import {
   paneLines,
   parkTexts,
   parseCommand,
+  slugify,
   startReply,
   statusText,
 } from './model';
 import { strings } from './i18n';
-import { readText, storageFile } from './storage';
+import { readText, setTopicType, storageFile } from './storage';
 import { finishBlock, loadBlock, patchBlock, resumeSession, runningBlock, startBlock } from './block';
 import { recordAnalysis, resumePendingAnalyses } from './analysis';
 import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
-import { recordObservation, recordProgress } from './tools';
+import { recordObservation, recordProgress, recordReviewCall } from './tools';
+import { REVIEW_KINDS } from './reviews';
 
 const OBSERVE_DESCRIPTION =
   'Records what you observed in the learner\'s last answer. Call after every answer.';
 const PROGRESS_DESCRIPTION =
   'Sets the stage or the goal of the learning block and appends a new concept to the concept chain. Call only when something changes.';
+const REVIEW_DESCRIPTION =
+  'Adds an item to the review queue of the topic (action add, kind: fact, term, vocab, misconception or procedure; due tomorrow), or records a recall for an item that is due (action result, recalled true or false). Use the item text exactly as it was added.';
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
@@ -41,9 +46,10 @@ export const register: Register = (on, options) => {
       inputSchema: {
         type: 'object',
         properties: {
-          category: { type: 'string', enum: [...CATEGORIES] },
+          category: { type: 'string', enum: [...CATEGORIES, COMPILER_ALIAS] },
           concept: { type: 'string' },
           evidence: { type: 'string', maxLength: 200 },
+          kind: { type: 'string', description: 'Names the kind of mistake, e.g. compiler, sign, particle.' },
           note: { type: 'string' },
         },
         required: ['category', 'concept', 'evidence'],
@@ -60,7 +66,23 @@ export const register: Register = (on, options) => {
           concept: { type: 'string' },
           builds_on: { type: 'string' },
           goal: { type: 'string' },
+          type: { type: 'string', description: 'Learning type of the topic: code, concept, language, method, math, or a custom slug (a-z, 0-9, -, max 30).' },
         },
+      },
+    });
+    await $.tool.register({
+      name: 'learn_review',
+      description: REVIEW_DESCRIPTION,
+      isDeferred: false,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['add', 'result'] },
+          item: { type: 'string' },
+          kind: { type: 'string', enum: [...REVIEW_KINDS] },
+          recalled: { type: 'boolean' },
+        },
+        required: ['action', 'item'],
       },
     });
     await resumeSession($, await $.session.id(), settings);
@@ -89,6 +111,7 @@ export const register: Register = (on, options) => {
       return { text: statusText(running, await $.clock.now()) };
     }
     await resumePendingAnalyses($, sid, settings);
+    if (command.type !== null) await setTopicType($, settings.storageDir, slugify(command.topic), command.type, settings.language);
     const block = await startBlock($, sid, command.topic, command.minutes, settings);
     const profile = await readText($, storageFile.profile(settings.storageDir));
     await $.ui.open({ id: PANE, title: t.paneTitle });
@@ -142,6 +165,11 @@ export const register: Register = (on, options) => {
     const args = e as unknown as Record<string, unknown>;
     return recordProgress($, await $.session.id(), args, await $.clock.now());
   }).catch(() => ({ deny: 'learning-tunnel: progress could not be saved.' }));
+
+  on('tool.call', { tool: 'mcp__learning-tunnel__learn_review' }, async ($, e) => {
+    const args = e as unknown as Record<string, unknown>;
+    return recordReviewCall($, await $.session.id(), args, await $.clock.now());
+  }).catch(() => ({ deny: 'learning-tunnel: review could not be saved.' }));
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId !== undefined) {
