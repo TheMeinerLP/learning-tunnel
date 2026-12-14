@@ -15,7 +15,8 @@ export type ReviewItem = {
   kind: 'fact' | 'term' | 'vocab' | 'misconception' | 'procedure';
   intervalDays: number;
   due: string;
-  history: { date: string; recalled: boolean }[];
+  /** Each recall; `confidence` (1 to 5) is set when the learner rated it. */
+  history: { date: string; recalled: boolean; confidence?: number }[];
 };
 
 /** The reviews file of a topic: `topics/<slug>.reviews.json`. */
@@ -66,10 +67,15 @@ export type TunnelView = {
   reviewsDue: number;
 };
 
+/** One cockpit bar: an axis id and its score, `null` when the axis has too little data. */
+export type ScoreBar = { axis: string; score: number | null };
+
 declare module 'claude-code' {
   interface PluginState {
     'learning-tunnel': {
       view: TunnelView | null;
+      /** The eight bars of the last written profile card, in axis order. */
+      bars: ScoreBar[] | null;
     };
   }
 }

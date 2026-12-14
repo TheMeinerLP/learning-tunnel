@@ -14,6 +14,11 @@ export const storageFile = {
   log: (dir: string, day: string, slug: string): string => `${dir}/logs/${day} ${slug}.jsonl`,
   report: (dir: string, stamp: string, slug: string): string => `${dir}/reports/${stamp} ${slug}.md`,
   lock: (dir: string): string => `${dir}/.analysis.lock`,
+  /** The learning profile card: the numbers as JSON, and the radar chart as SVG. */
+  card: (dir: string): string => `${dir}/profile-card.json`,
+  cardSvg: (dir: string): string => `${dir}/profile-card.svg`,
+  /** The overlay of this learner's card and another card, written by `/learn compare`. */
+  compareSvg: (dir: string): string => `${dir}/profile-compare.svg`,
 };
 
 /** Reads a file as text, or `null` if it does not exist. */

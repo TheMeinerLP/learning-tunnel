@@ -1,4 +1,5 @@
 import type { Lang } from '../types';
+import type { AxisId } from './profile';
 
 // Every user-facing text lives in one table per language. Model-facing text (tool refusals,
 // the tutor section) and internal identifiers stay in English.
@@ -61,12 +62,43 @@ export type Strings = {
   analysisBrief: (brief: AnalysisBrief) => string;
   /** The cockpit line with the number of review items due today. */
   paneReviewsDue: (count: number) => string;
+  /** The eight axis names of the profile card and chart, in axis order. */
+  radarAxis: Record<AxisId, string>;
+  /** The chart title: who the card is for, its day and the number of blocks in its window. */
+  radarTitle: (who: string, day: string, blocks: number) => string;
+  /** Who a card belongs to when it has no name. */
+  radarLearner: string;
+  /** The names of the two cards in an overlay when they have none: the first and the second. */
+  radarLearnerA: string;
+  radarLearnerB: string;
+  /** The overlay title: the two names. */
+  radarCompare: (a: string, b: string) => string;
+  /** The reply to `/learn profile`: where the chart is written. */
+  profileWritten: (svgPath: string) => string;
+  /** The header row of the profile table in the reply. */
+  profileTableHead: string;
+  /** The reply to a comparison that was written: the two names, where the overlay is. */
+  compareDone: (mine: string, theirs: string, svgPath: string) => string;
+  /** One of the largest differences: label, both scores, the absolute difference. */
+  compareDifference: (label: string, mine: number, theirs: number, difference: number) => string;
+  /** Said when no axis has a score on both sides. */
+  compareNone: string;
+  /** Refusals of `/learn compare`. `found` is what the other card holds, `ours` the version this mod writes. */
+  compareRefusal: {
+    unreadable: (path: string) => string;
+    notCard: (path: string) => string;
+    schemaVersion: (found: unknown, ours: number) => string;
+    formula: (found: unknown, ours: number) => string;
+  };
   /** Heads the due review items in the block context; the items follow as lines. */
   reviewHeading: string;
   reviewAdded: (due: string) => string;
   reviewRecorded: (due: string) => string;
+  /** The learner's own words about applying an idea: the observation rule for the tutor. */
+  observeTransfer: string;
   reviewRefusal: {
     noBlock: string;
+    confidenceInvalid: string;
     itemMissing: string;
     actionInvalid: string;
     recalledInvalid: string;
@@ -136,7 +168,7 @@ function ruleFile(heading: string, intro: string, rules: readonly string[]): str
 
 const EN: Strings = {
   commandDescription: 'Start a learning block (learning-tunnel): /learn <topic> [minutes] · /learn stop',
-  usage: 'Usage: /learn <topic> [minutes] · /learn stop',
+  usage: 'Usage: /learn <topic> [minutes] · /learn stop · /learn profile · /learn compare <path>',
   noBlockRunning: 'No learning block running.',
   blockEndedReply: 'Block ended. The analysis runs in the background.',
   paneTitle: 'Tunnel',
@@ -175,13 +207,44 @@ const EN: Strings = {
       'Ask the learner three recall questions about the concepts of this block. Close with one line: where you start next time.',
       'Introduce no new concepts.',
     ].join('\n'),
+  observeTransfer:
+    'When the learner applies an idea to a new case, log it with learn_observe: transfer-succeeded if it works, transfer-failed if it does not.',
   paneReviewsDue: (count) => `Reviews due: ${count}`,
+  radarAxis: {
+    retention: 'Retention',
+    focus: 'Focus',
+    accuracy: 'Accuracy',
+    curiosity: 'Curiosity',
+    transfer: 'Transfer',
+    analogy: 'Analogy response',
+    persistence: 'Persistence',
+    calibration: 'Calibration',
+  },
+  radarTitle: (who, day, blocks) => `${who} · ${day} · last ${blocks} blocks`,
+  radarLearner: 'Learner',
+  radarLearnerA: 'Learner A',
+  radarLearnerB: 'Learner B',
+  radarCompare: (a, b) => `${a} vs. ${b}`,
+  profileWritten: (svgPath) => `Profile card written: ${svgPath}`,
+  profileTableHead: '| Axis | Score | n |',
+  compareDone: (mine, theirs, svgPath) =>
+    `Compared ${mine} with ${theirs}. Overlay written: ${svgPath}\nLargest differences (${mine} | ${theirs}):`,
+  compareDifference: (label, mine, theirs, difference) => `- ${label}: ${mine} | ${theirs} (Δ ${difference})`,
+  compareNone: 'No axis has a score on both sides.',
+  compareRefusal: {
+    unreadable: (path) => `Cannot read ${path}. Relative paths are taken from the storage folder, ~ from your home folder.`,
+    notCard: (path) => `${path} is not a learning profile card.`,
+    schemaVersion: (found, ours) => `Cannot compare: schema version ${String(found)} differs from ${ours}.`,
+    formula: (found, ours) =>
+      `Cannot compare: formula version ${String(found)} differs from ${ours}. Both cards must come from the same formula.`,
+  },
   reviewHeading:
-    'Reviews due. Ask these first, one at a time, before new material. After each answer, record it with learn_review (action result, recalled true or false):',
+    'Reviews due. Ask these first, one at a time, before new material. Before you reveal whether an answer was right, ask: "How sure are you, 1–5?" Then record the answer with learn_review (action result, recalled true or false, confidence 1 to 5):',
   reviewAdded: (due) => `added, due ${due}`,
   reviewRecorded: (due) => `recorded, next review ${due}`,
   reviewRefusal: {
     noBlock: 'No learning block running: review not saved.',
+    confidenceInvalid: 'confidence must be an integer from 1 to 5.',
     itemMissing: 'item is missing.',
     actionInvalid: 'action must be add or result.',
     recalledInvalid: 'recalled must be true or false.',
@@ -326,7 +389,7 @@ const EN: Strings = {
 
 const DE: Strings = {
   commandDescription: 'Lernblock starten (learning-tunnel): /learn <Thema> [Minuten] · /learn stop',
-  usage: 'Benutzung: /learn <Thema> [Minuten] · /learn stop',
+  usage: 'Benutzung: /learn <Thema> [Minuten] · /learn stop · /learn profile · /learn compare <Pfad>',
   noBlockRunning: 'Kein Lernblock läuft.',
   blockEndedReply: 'Block beendet. Die Auswertung läuft im Hintergrund.',
   paneTitle: 'Tunnel',
@@ -365,13 +428,44 @@ const DE: Strings = {
       'Stelle dem Nutzer drei Abruffragen zu den Konzepten dieses Blocks. Schließe mit einer Zeile: hier steigst du nächstes Mal ein.',
       'Führe keine neuen Konzepte ein.',
     ].join('\n'),
+  observeTransfer:
+    'Wendet der Lernende eine Idee auf einen neuen Fall an, halte es mit learn_observe fest: transfer-succeeded, wenn es klappt, transfer-failed, wenn nicht.',
   paneReviewsDue: (count) => `Wiederholungen fällig: ${count}`,
+  radarAxis: {
+    retention: 'Behalten',
+    focus: 'Fokus',
+    accuracy: 'Genauigkeit',
+    curiosity: 'Neugier',
+    transfer: 'Transfer',
+    analogy: 'Analogie-Reaktion',
+    persistence: 'Ausdauer',
+    calibration: 'Kalibrierung',
+  },
+  radarTitle: (who, day, blocks) => `${who} · ${day} · letzte ${blocks} Blöcke`,
+  radarLearner: 'Lernende',
+  radarLearnerA: 'Lernende A',
+  radarLearnerB: 'Lernende B',
+  radarCompare: (a, b) => `${a} vs. ${b}`,
+  profileWritten: (svgPath) => `Profilkarte geschrieben: ${svgPath}`,
+  profileTableHead: '| Achse | Wert | n |',
+  compareDone: (mine, theirs, svgPath) =>
+    `Verglichen: ${mine} mit ${theirs}. Überlagerung geschrieben: ${svgPath}\nGrößte Unterschiede (${mine} | ${theirs}):`,
+  compareDifference: (label, mine, theirs, difference) => `- ${label}: ${mine} | ${theirs} (Δ ${difference})`,
+  compareNone: 'Keine Achse hat auf beiden Seiten einen Wert.',
+  compareRefusal: {
+    unreadable: (path) => `${path} lässt sich nicht lesen. Relative Pfade beziehen sich auf den Speicherordner, ~ auf den Home-Ordner.`,
+    notCard: (path) => `${path} ist keine Lernprofil-Karte.`,
+    schemaVersion: (found, ours) => `Vergleich nicht möglich: Schema-Version ${String(found)} weicht von ${ours} ab.`,
+    formula: (found, ours) =>
+      `Vergleich nicht möglich: Formel-Version ${String(found)} weicht von ${ours} ab. Beide Karten müssen dieselbe Formel nutzen.`,
+  },
   reviewHeading:
-    'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Nach jeder Antwort mit learn_review festhalten (action result, recalled true oder false):',
+    'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Bevor du verrätst, ob eine Antwort stimmt, frag: „Wie sicher bist du, 1–5?“ Dann mit learn_review festhalten (action result, recalled true oder false, confidence 1 bis 5):',
   reviewAdded: (due) => `hinzugefügt, fällig ${due}`,
   reviewRecorded: (due) => `festgehalten, nächste Wiederholung ${due}`,
   reviewRefusal: {
     noBlock: 'Kein Lernblock läuft: Wiederholung nicht gespeichert.',
+    confidenceInvalid: 'confidence muss eine ganze Zahl von 1 bis 5 sein.',
     itemMissing: 'item fehlt.',
     actionInvalid: 'action muss add oder result sein.',
     recalledInvalid: 'recalled muss true oder false sein.',

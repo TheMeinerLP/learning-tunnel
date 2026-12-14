@@ -23,6 +23,8 @@ import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
 import { recordObservation, recordProgress, recordReviewCall } from './tools';
 import { REVIEW_KINDS } from './reviews';
+import { compareCards, writeCard } from './profile-io';
+import { barLines, compareReply, profileReply } from './profile-text';
 
 const OBSERVE_DESCRIPTION =
   'Records what you observed in the learner\'s last answer. Call after every answer.';
@@ -30,6 +32,7 @@ const PROGRESS_DESCRIPTION =
   'Sets the stage or the goal of the learning block and appends a new concept to the concept chain. Call only when something changes.';
 const REVIEW_DESCRIPTION =
   'Adds an item to the review queue of the topic (action add, kind: fact, term, vocab, misconception or procedure; due tomorrow), or records a recall for an item that is due (action result, recalled true or false). Use the item text exactly as it was added.';
+const BARS = { plugin: 'learning-tunnel', key: 'bars' } as const;
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
@@ -37,7 +40,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'learn',
       description: strings(settings.language).commandDescription,
-      argumentHint: '<topic> [minutes] | stop',
+      argumentHint: '<topic> [minutes] | stop | profile | compare <path>',
     });
     await $.tool.register({
       name: 'learn_observe',
@@ -81,6 +84,12 @@ export const register: Register = (on, options) => {
           item: { type: 'string' },
           kind: { type: 'string', enum: [...REVIEW_KINDS] },
           recalled: { type: 'boolean' },
+          confidence: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 5,
+            description: 'How sure the learner is, 1 to 5, asked before the answer is revealed. Only with action result.',
+          },
         },
         required: ['action', 'item'],
       },
@@ -95,11 +104,21 @@ export const register: Register = (on, options) => {
     const command = parseCommand(e.args, settings.blockMinutes);
     const t = strings(settings.language);
     if (command.kind === 'usage') return { text: t.usage };
+    if (command.kind === 'profile') {
+      const card = await writeCard($, settings);
+      await $.ui.open({ id: PANE, title: t.paneTitle });
+      return { text: profileReply(card, storageFile.cardSvg(settings.storageDir), settings.language) };
+    }
+    if (command.kind === 'compare') {
+      const outcome = await compareCards($, settings, command.path, await $.env.get('HOME'));
+      return { text: compareReply(outcome, settings.language) };
+    }
 
     const running = await runningBlock($, sid);
     if (command.kind === 'stop') {
       if (!running) return { text: t.noBlockRunning };
-      await finishBlock($, sid, settings);
+      const endedEarly = (await $.clock.now()) < running.endsAt;
+      await finishBlock($, sid, settings, endedEarly);
       return { text: t.blockEndedReply };
     }
     if (command.kind === 'status') {
@@ -173,7 +192,9 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId !== undefined) {
-      await recordAnalysis($, await $.session.id(), e.agentId, e.answer);
+      const recorded = await recordAnalysis($, await $.session.id(), e.agentId, e.answer);
+      // The card is a by-product of the analysis: a failed write must not undo or hide the recorded analysis.
+      if (recorded) await writeCard($, await loadSettings($, options)).catch(() => undefined);
     }
     return next(e);
   });
@@ -182,7 +203,9 @@ export const register: Register = (on, options) => {
     const { Box, Text } = $.ui.resolve(e);
     const { value } = await $.state.get({ plugin: 'learning-tunnel', key: 'view' } as const);
     const settings = await loadSettings($, options);
-    const lines = paneLines(value ?? null, await $.clock.now(), settings.language);
+    const { value: bars } = await $.state.get(BARS);
+    const barRows = bars === undefined || bars === null ? [] : ['', ...barLines(bars, settings.language)];
+    const lines = [...paneLines(value ?? null, await $.clock.now(), settings.language), ...barRows];
     return (
       <Box flexDirection="column">
         {lines.map((line) => (

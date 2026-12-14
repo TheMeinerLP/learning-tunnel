@@ -2,8 +2,8 @@ import type { EngineInterface } from 'claude-code';
 
 import type { Block, ReviewFile } from '../types';
 import { requestAnalysis } from './analysis';
-import { buildContext, dayOf, readTopicType, slugify, statusLine, viewOf } from './model';
-import { readText, storageFile } from './storage';
+import { buildContext, dayOf, jsonLine, readTopicType, slugify, statusLine, viewOf } from './model';
+import { appendText, readText, storageFile } from './storage';
 import { seedStorage, type Settings } from './settings';
 import { strings } from './i18n';
 import { dueItems, dueSection, parseReviews } from './reviews';
@@ -163,19 +163,40 @@ export async function resumeSession($: EngineInterface, sid: string, settings: S
   await refresh($, sid);
 }
 
+const MINUTE_MS = 60_000;
+
 /**
- * Ends the block: toast, the analysis (queued under the lock, see analysis.ts) and
- * `pendingExitRitual`, so the tutor asks the recall questions at the next prompt.
+ * Ends the block: toast, the block line in its log, the analysis (queued under the lock, see analysis.ts)
+ * and `pendingExitRitual`, so the tutor asks the recall questions at the next prompt.
+ * `endedEarly` is true only for `/learn stop` before the planned end.
  */
 export async function finishBlock(
   $: EngineInterface,
   sid: string,
   settings: Settings,
+  endedEarly: boolean = false,
 ): Promise<Block | undefined> {
   const current = await loadBlock($, sid);
   if (!current || current.isEnded) return current;
   ends.get(sid)?.cancel();
   ends.delete(sid);
+  const now = await $.clock.now();
+  const plannedMinutes = (current.endsAt - current.startedAt) / MINUTE_MS;
+  const actualMinutes = Math.round(Math.min(plannedMinutes, (now - current.startedAt) / MINUTE_MS) * 10) / 10;
+  await appendText(
+    $,
+    current.logPath,
+    jsonLine({
+      type: 'block',
+      blockId: current.blockId,
+      topic: current.topic,
+      learningType: current.learningType,
+      plannedMinutes,
+      actualMinutes,
+      endedEarly,
+      parked: current.parked,
+    }),
+  );
   const ended: Block = { ...current, isEnded: true, pendingExitRitual: true };
   await saveBlock($, sid, ended);
   $.ui.toast(strings(ended.lang).blockEndedToast);
