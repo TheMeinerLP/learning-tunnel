@@ -24,7 +24,7 @@
 - The plugin name, repository and `$.state` namespace are `learning-tunnel`. The command is `/learn`. The tools are `learn_observe` and `learn_progress`, served as `mcp__learning-tunnel__<name>`.
 - Code identifiers, comments, commits and docs are in English. User-facing strings come from the `en`/`de` string tables only.
 - Default storage is `~/.learning-tunnel/`, never the plugin data directory. Existing files are never overwritten by the mod.
-- File names in storage: `profile.md`, `topics/<slug>.md`, `rules.md`, `parking.md`, `logs/<YYYY-MM-DD> <slug>.jsonl`, `reports/<YYYY-MM-DD> <slug>.md`, `.analysis.lock`.
+- File names in storage: `profile.md`, `topics/<slug>.md`, `rules.md`, `parking.md`, `logs/<YYYY-MM-DD> <slug>.jsonl`, `reports/<YYYY-MM-DD>-<HHMM> <slug>.md`, `.analysis.lock`.
 - Summary markers are `<!-- summary:start -->` and `<!-- summary:end -->`.
 - Observation categories: `understood`, `misconception`, `compiler-error`, `analogy-landed`, `analogy-missed`, `visual-helped`, `why-question`, `drifted`, `frustrated`, `flow`. Evidence is at most 200 characters. Filtered text is `[filtered]`.
 - Settings: `storageDir`, `language` (`auto`|`en`|`de`, default `auto`), `analysisModel` (default `haiku`), `blockMinutes` (default `45`, clamped 5–240).

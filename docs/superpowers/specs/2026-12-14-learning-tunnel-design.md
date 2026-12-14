@@ -151,7 +151,7 @@ The status line reads `<topic> · <n> min left`. It refreshes every 30 seconds a
    - Name patterns that recur across blocks, and what works.
    - Update `profile.md`: summary, About me, What works, Recurring problems.
    - Update `topics/<slug>.md`: summary, concept chain, open misconceptions with a next-check date. Create the file if it is missing.
-   - Write `reports/<YYYY-MM-DD> <topic-slug>.md`.
+   - Write `reports/<YYYY-MM-DD>-<HHMM> <topic-slug>.md` (block start time).
    - Write only these three files. Re-read a file before writing it. Store no secrets.
    - Write in the learner's language. Answer with a summary of at most five lines.
 3. When the agent's `turn.complete` arrives, a toast says "Analysis ready" and the summary goes to the pane.
@@ -167,7 +167,7 @@ topics/<slug>.md            per-topic concept chain and misconceptions
 rules.md                    teaching rules, defaults written on first start, user-editable
 parking.md                  parked thoughts, append-only
 logs/<date> <slug>.jsonl    raw prompts, observations, progress (append-only)
-reports/<date> <slug>.md    one report per block
+reports/<date>-<HHMM> <slug>.md  one report per block (start time, so two blocks a day do not collide)
 ```
 
 How the files work:
@@ -213,7 +213,7 @@ The public GitHub repository is created and pushed only after the owner confirms
 1. **Concurrent analyses.** Before the mod spawns an analysis, it takes a lock file, `storageDir/.analysis.lock`. The file holds the session id and the start time, and a lock older than 15 minutes counts as stale. If the lock is held, the analysis is queued in the store and started at that session's next prompt or block start. If `$.agent.spawn` can restrict tools or paths, the agent gets only read access plus write access to its three files. If not, the brief is the only limit, and the README says so.
 2. **`language: auto`.** Claude Code's language setting is used if the mod API exposes it. Otherwise the system locale is used (`LC_ALL`, `LC_MESSAGES` or `LANG`; `de*` → German). Otherwise English. The analysis agent always writes in the language of the learner's prompts.
 3. **`park:` after the end.** An ended block stays in the store until the exit ritual is done. During that time `park:` still goes to the parking lot and does **not** use up the ritual. Without any block record, `park:` is an ordinary prompt.
-4. **Session closed during the analysis.** The agent id and the analysis status (`pending`, `done` or `failed`) are stored with the block. A block can be ended with its status still `pending` and no report file. The mod spawns its analysis again at the next block start or the next prompt in any session, under the lock from point 1. If the block's report already exists, the analysis counts as done.
+4. **Session closed during the analysis.** The agent id and the analysis status (`pending`, `done` or `failed`) are stored with the block. A block can be ended with its status still `pending` and no report file. The mod spawns its analysis again at the next block start or the next prompt **in the same session** (v1.0; resuming from any session is a v1.1 candidate), under the lock from point 1. If the block's report already exists, the analysis counts as done.
 5. **Reading earlier reports.** The agent reads only the **last three** reports of the topic and the summary blocks. The README names this, together with the rough cost of one analysis per block.
 6. **Default storage.** The default is always `~/.learning-tunnel/` and never the plugin's data directory. Uninstalling the mod never deletes learner data. The README says how to delete it.
 
