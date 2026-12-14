@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code';
 
 import type { Block } from '../types';
-import { filterText, jsonLine, parkLine } from './model';
+import { filterText, jsonLine, parkLine, promptFeatures } from './model';
 import { patchBlock } from './block';
 import { appendText, storageFile } from './storage';
 import { strings } from './i18n';
@@ -43,6 +43,7 @@ export async function logPrompt(
     stage: block.stage,
     text: filterText(text),
     length: text.length,
+    ...promptFeatures(text),
     secondsSincePrevious: Math.round((now - previous) / 1000),
   });
   await appendText($, block.logPath, line);

@@ -19,6 +19,8 @@ export const CATEGORIES = [
   'analogy-missed',
   'visual-helped',
   'why-question',
+  'transfer-succeeded',
+  'transfer-failed',
   'drifted',
   'frustrated',
   'flow',
@@ -86,6 +88,39 @@ export function parseCommand(args: string, defaultMinutes: number = DEFAULT_MINU
   const topic = rest.join(' ');
   if (topic === '') return { kind: 'usage' };
   return { kind: 'start', topic, minutes, type };
+}
+
+export type PromptFeatures = {
+  questionMarks: number;
+  hasCode: boolean;
+  isCorrection: boolean;
+  lang: Lang | null;
+  words: number;
+};
+
+const CORRECTION =
+  /^(no|nein)[,!. ]|\bI meant\b|\bich meinte\b|\bsorry\b|\bcorrection\b|\bkorrigier/i;
+const EN_WORDS: ReadonlySet<string> = new Set(['the', 'and', 'is', 'what', 'how', 'does', 'it', 'of', 'to', 'in', 'a', 'that', 'this', 'with', 'for', 'are', 'not']);
+const DE_WORDS: ReadonlySet<string> = new Set(['der', 'die', 'das', 'und', 'ist', 'ich', 'nicht', 'zu', 'mit', 'ein', 'eine', 'wie', 'was', 'den', 'dem', 'auf', 'sich', 'von', 'auch']);
+
+/**
+ * Pure: cheap features of a prompt, computed from the raw text without a model call.
+ * The language is guessed from stop words (at least two hits, clearly more than the other language), otherwise `null`.
+ */
+export function promptFeatures(text: string): PromptFeatures {
+  const tokens = text.toLowerCase().split(/[^\p{L}]+/u).filter((token) => token !== '');
+  const en = tokens.filter((token) => EN_WORDS.has(token)).length;
+  const de = tokens.filter((token) => DE_WORDS.has(token)).length;
+  let lang: Lang | null = null;
+  if (de >= 2 && de > en) lang = 'de';
+  else if (en >= 2 && en > de) lang = 'en';
+  return {
+    questionMarks: (text.match(/\?/g) ?? []).length,
+    hasCode: text.includes('```') || /^ {4}\S/m.test(text),
+    isCorrection: CORRECTION.test(text.trim()),
+    lang,
+    words: text.trim().split(/\s+/).filter((word) => word !== '').length,
+  };
 }
 
 export function clampMinutes(minutes: number): number {
@@ -342,6 +377,7 @@ export function composeText(block: Block): string {
     'Observation (mandatory):',
     '- After every answer, call learn_observe: category, concept, evidence (a short quote from the learner\'s last message, at most 200 characters).',
     '- Call learn_progress when the stage or a concept changes; for a new concept, name what it builds on.',
+    `- ${strings(block.lang).observeTransfer}`,
     '- Your observation is your own judgement; it will later be checked against the learner\'s original words.',
   ].join('\n');
 }

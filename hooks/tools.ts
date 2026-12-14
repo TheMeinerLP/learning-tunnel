@@ -81,7 +81,15 @@ export async function recordReviewCall(
     reply = await addReview($, path, block.lang, item, kind as ReviewItem['kind'], today);
   } else {
     if (typeof args.recalled !== 'boolean') return deny(t.reviewRefusal.recalledInvalid);
-    reply = await recordReview($, path, block.lang, item, args.recalled, today);
+    let confidence: number | undefined;
+    if (args.confidence !== undefined && args.confidence !== null) {
+      const value = args.confidence;
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 5) {
+        return deny(t.reviewRefusal.confidenceInvalid);
+      }
+      confidence = value;
+    }
+    reply = await recordReview($, path, block.lang, item, args.recalled, today, confidence);
   }
   if ('refusal' in reply) return deny(reply.refusal);
   const reviewsDue = reply.file.items.filter((entry) => entry.due <= today).length;

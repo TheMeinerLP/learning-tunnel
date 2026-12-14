@@ -75,7 +75,14 @@ export function applyAdd(file: ReviewFile, item: string, kind: ReviewItem['kind'
 }
 
 /** Pure: records a recall for an item. Refused if the item is not in the queue. */
-export function applyResult(file: ReviewFile, item: string, recalled: boolean, today: string, lang: Lang): ReviewReply {
+export function applyResult(
+  file: ReviewFile,
+  item: string,
+  recalled: boolean,
+  today: string,
+  lang: Lang,
+  confidence?: number,
+): ReviewReply {
   const t = strings(lang);
   const text = item.trim();
   const current = file.items.find((entry) => sameItem(entry.item, text));
@@ -85,7 +92,7 @@ export function applyResult(file: ReviewFile, item: string, recalled: boolean, t
     ...current,
     intervalDays,
     due: addDays(today, intervalDays),
-    history: [...current.history, { date: today, recalled }],
+    history: [...current.history, { date: today, recalled, ...(confidence === undefined ? {} : { confidence }) }],
   };
   const items = file.items.map((entry) => (entry === current ? updated : entry));
   return { answer: t.reviewRecorded(updated.due), file: { items } };
@@ -134,6 +141,7 @@ export function recordReview(
   item: string,
   recalled: boolean,
   today: string,
+  confidence?: number,
 ): Promise<ReviewReply> {
-  return change($, path, lang, (file) => applyResult(file, item, recalled, today, lang));
+  return change($, path, lang, (file) => applyResult(file, item, recalled, today, lang, confidence));
 }

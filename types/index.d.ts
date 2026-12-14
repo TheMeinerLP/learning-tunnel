@@ -15,7 +15,8 @@ export type ReviewItem = {
   kind: 'fact' | 'term' | 'vocab' | 'misconception' | 'procedure';
   intervalDays: number;
   due: string;
-  history: { date: string; recalled: boolean }[];
+  /** Each recall; `confidence` (1 to 5) is set when the learner rated it. */
+  history: { date: string; recalled: boolean; confidence?: number }[];
 };
 
 /** The reviews file of a topic: `topics/<slug>.reviews.json`. */

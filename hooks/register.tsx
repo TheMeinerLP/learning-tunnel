@@ -81,6 +81,12 @@ export const register: Register = (on, options) => {
           item: { type: 'string' },
           kind: { type: 'string', enum: [...REVIEW_KINDS] },
           recalled: { type: 'boolean' },
+          confidence: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 5,
+            description: 'How sure the learner is, 1 to 5, asked before the answer is revealed. Only with action result.',
+          },
         },
         required: ['action', 'item'],
       },
@@ -99,7 +105,8 @@ export const register: Register = (on, options) => {
     const running = await runningBlock($, sid);
     if (command.kind === 'stop') {
       if (!running) return { text: t.noBlockRunning };
-      await finishBlock($, sid, settings);
+      const endedEarly = (await $.clock.now()) < running.endsAt;
+      await finishBlock($, sid, settings, endedEarly);
       return { text: t.blockEndedReply };
     }
     if (command.kind === 'status') {

@@ -65,8 +65,11 @@ export type Strings = {
   reviewHeading: string;
   reviewAdded: (due: string) => string;
   reviewRecorded: (due: string) => string;
+  /** The learner's own words about applying an idea: the observation rule for the tutor. */
+  observeTransfer: string;
   reviewRefusal: {
     noBlock: string;
+    confidenceInvalid: string;
     itemMissing: string;
     actionInvalid: string;
     recalledInvalid: string;
@@ -175,13 +178,16 @@ const EN: Strings = {
       'Ask the learner three recall questions about the concepts of this block. Close with one line: where you start next time.',
       'Introduce no new concepts.',
     ].join('\n'),
+  observeTransfer:
+    'When the learner applies an idea to a new case, log it with learn_observe: transfer-succeeded if it works, transfer-failed if it does not.',
   paneReviewsDue: (count) => `Reviews due: ${count}`,
   reviewHeading:
-    'Reviews due. Ask these first, one at a time, before new material. After each answer, record it with learn_review (action result, recalled true or false):',
+    'Reviews due. Ask these first, one at a time, before new material. Before you reveal whether an answer was right, ask: "How sure are you, 1–5?" Then record the answer with learn_review (action result, recalled true or false, confidence 1 to 5):',
   reviewAdded: (due) => `added, due ${due}`,
   reviewRecorded: (due) => `recorded, next review ${due}`,
   reviewRefusal: {
     noBlock: 'No learning block running: review not saved.',
+    confidenceInvalid: 'confidence must be an integer from 1 to 5.',
     itemMissing: 'item is missing.',
     actionInvalid: 'action must be add or result.',
     recalledInvalid: 'recalled must be true or false.',
@@ -365,13 +371,16 @@ const DE: Strings = {
       'Stelle dem Nutzer drei Abruffragen zu den Konzepten dieses Blocks. Schließe mit einer Zeile: hier steigst du nächstes Mal ein.',
       'Führe keine neuen Konzepte ein.',
     ].join('\n'),
+  observeTransfer:
+    'Wendet der Lernende eine Idee auf einen neuen Fall an, halte es mit learn_observe fest: transfer-succeeded, wenn es klappt, transfer-failed, wenn nicht.',
   paneReviewsDue: (count) => `Wiederholungen fällig: ${count}`,
   reviewHeading:
-    'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Nach jeder Antwort mit learn_review festhalten (action result, recalled true oder false):',
+    'Fällige Wiederholungen. Zuerst fragen, eine nach der anderen, vor neuem Stoff. Bevor du verrätst, ob eine Antwort stimmt, frag: „Wie sicher bist du, 1–5?“ Dann mit learn_review festhalten (action result, recalled true oder false, confidence 1 bis 5):',
   reviewAdded: (due) => `hinzugefügt, fällig ${due}`,
   reviewRecorded: (due) => `festgehalten, nächste Wiederholung ${due}`,
   reviewRefusal: {
     noBlock: 'Kein Lernblock läuft: Wiederholung nicht gespeichert.',
+    confidenceInvalid: 'confidence muss eine ganze Zahl von 1 bis 5 sein.',
     itemMissing: 'item fehlt.',
     actionInvalid: 'action muss add oder result sein.',
     recalledInvalid: 'recalled muss true oder false sein.',
