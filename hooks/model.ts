@@ -248,7 +248,14 @@ export function exitRitual(block: Block): string {
   return strings(block.lang).exitRitual(block.topic, chainText(block));
 }
 
-export type ReportPaths = { log: string; profile: string; topic: string; report: string };
+export type ReportPaths = {
+  log: string;
+  profile: string;
+  topic: string;
+  report: string;
+  /** The last reports of the topic, newest first, at most three. */
+  earlier: readonly string[];
+};
 
 /** The brief for the analysis agent (Haiku). Output: at most five lines. */
 export function analysisPrompt(block: Block, files: ReportPaths, day: string): string {

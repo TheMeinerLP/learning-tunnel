@@ -18,6 +18,7 @@ const BRIEF = {
     log: `${STORAGE}/logs/2026-12-14 rust.jsonl`,
     profile: PROFILE_PATH,
     topic: `${STORAGE}/topics/rust.md`,
+    earlier: [],
     report: `${STORAGE}/reports/2026-12-14 rust.md`,
   },
 };

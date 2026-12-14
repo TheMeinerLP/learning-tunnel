@@ -8,6 +8,7 @@ export const storageFile = {
   parking: (dir: string): string => `${dir}/parking.md`,
   log: (dir: string, day: string, slug: string): string => `${dir}/logs/${day} ${slug}.jsonl`,
   report: (dir: string, day: string, slug: string): string => `${dir}/reports/${day} ${slug}.md`,
+  lock: (dir: string): string => `${dir}/.analysis.lock`,
 };
 
 /** Reads a file as text, or `null` if it does not exist. */

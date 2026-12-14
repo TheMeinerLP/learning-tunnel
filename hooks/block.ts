@@ -1,14 +1,8 @@
 import type { EngineInterface } from 'claude-code';
 
 import type { Block } from '../types';
-import {
-  analysisPrompt,
-  buildContext,
-  dayOf,
-  slugify,
-  statusLine,
-  viewOf,
-} from './model';
+import { requestAnalysis } from './analysis';
+import { buildContext, dayOf, slugify, statusLine, viewOf } from './model';
 import { readText, storageFile } from './storage';
 import { seedStorage, type Settings } from './settings';
 import { strings } from './i18n';
@@ -95,21 +89,27 @@ export async function startBlock(
     summary: null,
   };
   await saveBlock($, sid, block);
-  armEnd($, sid, block, now);
+  armEnd($, sid, block, now, settings);
   ensureTicker($, sid);
   await refresh($, sid);
   return block;
 }
 
 /** Sets the end timer. If the end is already past, the block stays until the next prompt. */
-export function armEnd($: EngineInterface, sid: string, block: Block, now: number): void {
+export function armEnd(
+  $: EngineInterface,
+  sid: string,
+  block: Block,
+  now: number,
+  settings: Settings,
+): void {
   ends.get(sid)?.cancel();
   ends.delete(sid);
   if (block.isEnded || block.endsAt <= now) return;
   ends.set(
     sid,
     $.clock.after(block.endsAt - now, () => {
-      void finishBlock($, sid);
+      void finishBlock($, sid, settings);
     }),
   );
 }
@@ -141,19 +141,23 @@ export async function refresh($: EngineInterface, sid: string): Promise<void> {
 }
 
 /** After `--resume` or a session start: restore the timer and the status line. */
-export async function resumeSession($: EngineInterface, sid: string): Promise<void> {
+export async function resumeSession($: EngineInterface, sid: string, settings: Settings): Promise<void> {
   const block = await runningBlock($, sid);
   if (!block) return;
-  armEnd($, sid, block, await $.clock.now());
+  armEnd($, sid, block, await $.clock.now(), settings);
   ensureTicker($, sid);
   await refresh($, sid);
 }
 
 /**
- * Ends the block: toast, brief for the analysis agent (Haiku), and
+ * Ends the block: toast, the analysis (queued under the lock, see analysis.ts) and
  * `pendingExitRitual`, so the tutor asks the recall questions at the next prompt.
  */
-export async function finishBlock($: EngineInterface, sid: string): Promise<Block | undefined> {
+export async function finishBlock(
+  $: EngineInterface,
+  sid: string,
+  settings: Settings,
+): Promise<Block | undefined> {
   const current = await loadBlock($, sid);
   if (!current || current.isEnded) return current;
   ends.get(sid)?.cancel();
@@ -163,47 +167,5 @@ export async function finishBlock($: EngineInterface, sid: string): Promise<Bloc
   $.ui.toast(strings(ended.lang).blockEndedToast);
   $.ui.status(undefined);
   stopTicker(sid);
-
-  const day = dayOf(ended.startedAt);
-  const prompt = analysisPrompt(
-    ended,
-    {
-      log: ended.logPath,
-      profile: storageFile.profile(ended.storageDir),
-      topic: storageFile.topic(ended.storageDir, ended.slug),
-      report: storageFile.report(ended.storageDir, day, ended.slug),
-    },
-    day,
-  );
-  try {
-    const started = await $.agent.spawn({
-      prompt,
-      description: strings(ended.lang).analysisDescription(ended.topic),
-      model: 'haiku',
-    });
-    if (started.deny !== undefined) {
-      $.ui.toast(strings(ended.lang).analysisFailedToast);
-      return patchBlock($, sid, (block) => ({ ...block, analysis: 'failed' }));
-    }
-    const agentId = started.agentId ?? null;
-    return patchBlock($, sid, (block) => ({ ...block, agentId, analysis: 'pending' }));
-  } catch {
-    $.ui.toast(strings(ended.lang).analysisFailedToast);
-    return patchBlock($, sid, (block) => ({ ...block, analysis: 'failed' }));
-  }
-}
-
-/** Takes the answer of the analysis agent if it belongs to this block. */
-export async function recordAnalysis(
-  $: EngineInterface,
-  sid: string,
-  agentId: string,
-  answer: string,
-): Promise<boolean> {
-  const block = await loadBlock($, sid);
-  if (!block || block.agentId !== agentId) return false;
-  const summary = answer.split('\n').slice(0, 5).join('\n').slice(0, 600);
-  await patchBlock($, sid, (current) => ({ ...current, summary, analysis: 'done' }));
-  $.ui.toast(strings(block.lang).analysisReadyToast);
-  return true;
+  return requestAnalysis($, sid, ended, settings);
 }

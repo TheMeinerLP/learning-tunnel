@@ -15,15 +15,8 @@ import {
 } from './model';
 import { strings } from './i18n';
 import { readText, storageFile } from './storage';
-import {
-  finishBlock,
-  loadBlock,
-  patchBlock,
-  recordAnalysis,
-  resumeSession,
-  runningBlock,
-  startBlock,
-} from './block';
+import { finishBlock, loadBlock, patchBlock, resumeSession, runningBlock, startBlock } from './block';
+import { recordAnalysis, resumePendingAnalyses } from './analysis';
 import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
 import { recordObservation, recordProgress } from './tools';
@@ -70,7 +63,7 @@ export const register: Register = (on, options) => {
         },
       },
     });
-    await resumeSession($, await $.session.id());
+    await resumeSession($, await $.session.id(), settings);
     return next(e);
   });
 
@@ -84,7 +77,7 @@ export const register: Register = (on, options) => {
     const running = await runningBlock($, sid);
     if (command.kind === 'stop') {
       if (!running) return { text: t.noBlockRunning };
-      await finishBlock($, sid);
+      await finishBlock($, sid, settings);
       return { text: t.blockEndedReply };
     }
     if (command.kind === 'status') {
@@ -95,6 +88,7 @@ export const register: Register = (on, options) => {
     if (running) {
       return { text: statusText(running, await $.clock.now()) };
     }
+    await resumePendingAnalyses($, sid, settings);
     const block = await startBlock($, sid, command.topic, command.minutes, settings);
     const profile = await readText($, storageFile.profile(settings.storageDir));
     await $.ui.open({ id: PANE, title: t.paneTitle });
@@ -104,6 +98,8 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     if (e.command !== undefined) return next(e);
     const sid = await $.session.id();
+    const settings = await loadSettings($, options);
+    await resumePendingAnalyses($, sid, settings).catch(() => undefined);
     const block = await loadBlock($, sid);
     if (block === undefined) return next(e);
     const now = await $.clock.now();
@@ -116,7 +112,7 @@ export const register: Register = (on, options) => {
 
     let current = block;
     if (!current.isEnded && now >= current.endsAt) {
-      current = (await finishBlock($, sid)) ?? current;
+      current = (await finishBlock($, sid, settings)) ?? current;
     }
     if (!current.isEnded) await logPrompt($, sid, current, e.text, now);
 

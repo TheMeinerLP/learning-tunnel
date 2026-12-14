@@ -66,6 +66,27 @@ function memoryFs(on: On, files: Files): void {
     files.set(e.path, { text: e.text, version });
     return e.ifVersion === undefined ? { value: undefined } : { value: { isSet: true, version } };
   });
+  on('fs.remove', (_, e) => {
+    const current = files.get(e.path)?.version ?? 0;
+    if (e.ifVersion !== undefined && e.ifVersion !== current) {
+      return { value: { isDeleted: false, version: current } };
+    }
+    files.delete(e.path);
+    return e.ifVersion === undefined ? { value: undefined } : { value: { isDeleted: true, version: 0 } };
+  });
+  /** Direct children of a folder, by the paths the files map holds. */
+  on('fs.list', (_, e) => {
+    const prefix = `${e.path}/`;
+    const names = [...files.keys()]
+      .filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+      .map((path) => path.slice(prefix.length));
+    return {
+      value: names.map((name) => {
+        const file = files.get(`${prefix}${name}`);
+        return { name, kind: 'file', size: file?.text.length ?? 0, mtimeMs: 0, isLink: false };
+      }),
+    };
+  });
 }
 
 /** A store in memory, under the mod: JSON copies, as the real store returns them. */
@@ -89,6 +110,8 @@ export type World = {
   env?: Record<string, string>;
   /** The `language` key of Claude Code's settings, when set. */
   claudeLanguage?: string;
+  /** When set, the analysis agent spawn is refused with this reason. */
+  spawnDeny?: string;
 };
 
 /** Sets up the world under the mod and returns the fixtures. */
@@ -112,15 +135,18 @@ export function arrange(on: On, files: Files = defaultFiles(), world: World = {}
     seen.toasts.push(e.text);
     return { value: undefined };
   });
+  // The kit has no agent to start, so a spawn is answered without an agent id (only the engine assigns one).
   on('agent.spawn', (_, e) => {
     seen.spawns.push({ model: e.model, prompt: e.prompt });
-    return { model: 'haiku' };
+    if (world.spawnDeny !== undefined) return { deny: world.spawnDeny };
+    return { model: e.model ?? 'haiku' };
   });
   on('prompt.submit', (_, e) => {
     seen.passed.push({ text: e.text, context: e.context ?? [] });
     return { text: e.text, context: e.context };
   });
   on('prompt.compose', () => ({ sections: [] }));
+  on('turn.complete', (_, e) => ({ text: e.answer }));
   return { seen, clock, files, store };
 }
 

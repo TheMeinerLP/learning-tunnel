@@ -9,7 +9,7 @@ export type AnalysisBrief = {
   from: string;
   to: string;
   day: string;
-  files: { log: string; profile: string; topic: string; report: string };
+  files: { log: string; profile: string; topic: string; report: string; earlier: readonly string[] };
 };
 
 export type Strings = {
@@ -148,7 +148,7 @@ const EN: Strings = {
       `1. The log of this block: ${brief.files.log}. Evaluate only lines with this blockId. "type":"prompt" are the learner's original inputs. "type":"observation" and "type":"progress" come from the tutor.`,
       `2. The learner profile: ${brief.files.profile}.`,
       `3. The concept state of the topic: ${brief.files.topic}.`,
-      '4. Earlier block reports in the reports folder next to the log, if any.',
+      `4. The last reports of this topic, newest first: ${brief.files.earlier.join(', ') || 'none yet'}.`,
       '',
       'Tasks:',
       "- Check every tutor observation against the original prompt it quotes (evidence). State explicitly where an observation looks wrong or biased, e.g. \"understood\" although the learner asked a follow-up question.",
@@ -264,7 +264,7 @@ const DE: Strings = {
       `1. Das Log dieses Blocks: ${brief.files.log}. Nur Zeilen mit dieser blockId auswerten. "type":"prompt" sind die Originaleingaben des Lernenden. "type":"observation" und "type":"progress" stammen vom Tutor.`,
       `2. Das Lernerprofil: ${brief.files.profile}.`,
       `3. Den Konzeptstand des Themas: ${brief.files.topic}.`,
-      '4. Bisherige Blockberichte im Ordner reports neben dem Log, falls vorhanden.',
+      `4. Die letzten Berichte zu diesem Thema, neueste zuerst: ${brief.files.earlier.join(', ') || 'noch keine'}.`,
       '',
       'Aufgaben:',
       '- Prüfe jede Tutor-Beobachtung gegen den Originalprompt, auf den sie sich bezieht (beleg). Schreibe ausdrücklich, wo die Beobachtung falsch oder gefärbt wirkt, z. B. „verstanden“, obwohl der Lernende nachgefragt hat.',
