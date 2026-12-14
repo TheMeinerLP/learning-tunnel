@@ -7,7 +7,8 @@ import { appendText } from './storage';
 type Args = Record<string, unknown>;
 
 const deny = (reason: string): ToolCallResult => ({ deny: reason });
-const ok: ToolCallResult = { result: { ok: true } };
+// Text, not an object: an MCP tool's result must match its output schema (string or content blocks).
+const ok: ToolCallResult = { result: 'ok' };
 
 function text(args: Args, key: string): string | undefined {
   const value = args[key];
