@@ -23,7 +23,7 @@ function textOf(value: unknown, fallback: string): string {
 }
 
 /** `~/x` becomes `<home>/x`. Without a home folder the path stays as it is. */
-function expandHome(path: string, home: string | undefined): string {
+export function expandHome(path: string, home: string | undefined): string {
   if (home === undefined || home === '') return path;
   if (path === '~') return home;
   return path.startsWith('~/') ? `${home}${path.slice(1)}` : path;

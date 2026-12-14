@@ -67,10 +67,15 @@ export type TunnelView = {
   reviewsDue: number;
 };
 
+/** One cockpit bar: an axis id and its score, `null` when the axis has too little data. */
+export type ScoreBar = { axis: string; score: number | null };
+
 declare module 'claude-code' {
   interface PluginState {
     'learning-tunnel': {
       view: TunnelView | null;
+      /** The eight bars of the last written profile card, in axis order. */
+      bars: ScoreBar[] | null;
     };
   }
 }

@@ -17,6 +17,8 @@ export const storageFile = {
   /** The learning profile card: the numbers as JSON, and the radar chart as SVG. */
   card: (dir: string): string => `${dir}/profile-card.json`,
   cardSvg: (dir: string): string => `${dir}/profile-card.svg`,
+  /** The overlay of this learner's card and another card, written by `/learn compare`. */
+  compareSvg: (dir: string): string => `${dir}/profile-compare.svg`,
 };
 
 /** Reads a file as text, or `null` if it does not exist. */

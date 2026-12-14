@@ -51,6 +51,8 @@ export type Command =
   | { kind: 'status' }
   | { kind: 'stop' }
   | { kind: 'usage' }
+  | { kind: 'profile' }
+  | { kind: 'compare'; path: string }
   | { kind: 'start'; topic: string; minutes: number; type: LearningType | null };
 
 /** `type:<slug>` as one word: the slug, or `null` if the word is not a type prefix or the slug is invalid. */
@@ -62,7 +64,8 @@ function typeOfPrefix(word: string): LearningType | null {
 }
 
 /**
- * Reads the arguments of `/learn`: empty, `stop`, or `<topic> [minutes] [type]`.
+ * Reads the arguments of `/learn`: empty, `stop`, `profile`, `compare <path>`, or `<topic> [minutes] [type]`.
+ * `profile` and `compare` as the first word are reserved: a topic cannot be named that way.
  * The minutes are a number and may stand anywhere. The type is a `type:<slug>` word, or a
  * preset word as the last word after the topic. Every other word is part of the topic.
  */
@@ -70,6 +73,12 @@ export function parseCommand(args: string, defaultMinutes: number = DEFAULT_MINU
   const words = args.trim().split(/\s+/).filter((word) => word !== '');
   if (words.length === 0) return { kind: 'status' };
   if (words.length === 1 && words[0]?.toLowerCase() === 'stop') return { kind: 'stop' };
+  const first = words[0]?.toLowerCase();
+  if (first === 'profile') return words.length === 1 ? { kind: 'profile' } : { kind: 'usage' };
+  if (first === 'compare') {
+    const path = words.slice(1).join(' ');
+    return path === '' ? { kind: 'usage' } : { kind: 'compare', path };
+  }
   const rest = [...words];
   let minutes = defaultMinutes;
   const digitAt = rest.findLastIndex((word) => /^\d+$/.test(word));

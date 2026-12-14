@@ -1,4 +1,4 @@
-import type { LearningType, ReviewFile } from '../types';
+import type { LearningType, ReviewFile, ScoreBar } from '../types';
 import { dayOf, isLearningType } from './model';
 
 // The learning profile: eight axes computed by fixed formulas over the block logs and the reviews
@@ -302,4 +302,67 @@ export function buildCard(
     byType,
     mistakeKinds: mistakeKindsOf(scope),
   };
+}
+
+/** The eight scores in axis order, for the cockpit bars. */
+export function barsOf(axes: Axes): ScoreBar[] {
+  return AXIS_IDS.map((id) => ({ axis: id, score: axes[id].score }));
+}
+
+/** The result of reading a card someone else exported. `found` is the value that was refused, for the reply. */
+export type CardCheck =
+  | { ok: true; card: ProfileCard }
+  | { ok: false; reason: 'notCard' | 'schemaVersion' | 'formula'; found: unknown };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Checks a parsed card for comparison: its schema, its schema version, its formula version and its eight axes.
+ * Only the axes and the name are read; the other fields of the returned card are placeholders.
+ */
+export function parseCard(value: unknown): CardCheck {
+  if (!isRecord(value) || value.schema !== PROFILE_SCHEMA || !isRecord(value.axes)) {
+    return { ok: false, reason: 'notCard', found: undefined };
+  }
+  if (value.schemaVersion !== SCHEMA_VERSION) return { ok: false, reason: 'schemaVersion', found: value.schemaVersion };
+  if (value.formulaVersion !== FORMULA_VERSION) return { ok: false, reason: 'formula', found: value.formulaVersion };
+  const axes = {} as Axes;
+  for (const id of AXIS_IDS) {
+    const axis = value.axes[id];
+    const score = isRecord(axis) ? axis.score : undefined;
+    const valid = score === null || (typeof score === 'number' && Number.isFinite(score));
+    if (!isRecord(axis) || !valid || typeof axis.n !== 'number') return { ok: false, reason: 'notCard', found: undefined };
+    axes[id] = { score: score as number | null, n: axis.n };
+  }
+  return {
+    ok: true,
+    card: {
+      schema: PROFILE_SCHEMA,
+      schemaVersion: SCHEMA_VERSION,
+      formulaVersion: FORMULA_VERSION,
+      name: typeof value.name === 'string' && value.name.trim() !== '' ? value.name.trim() : null,
+      generated: typeof value.generated === 'string' ? value.generated : '',
+      window: { blocks: 0, hours: 0 },
+      axes,
+      byType: {},
+      mistakeKinds: {},
+    },
+  };
+}
+
+/** One axis that both cards score, with the absolute difference of the two scores. */
+export type Difference = { axis: AxisId; mine: number; theirs: number; difference: number };
+
+/** The axes with a score on both sides, largest absolute difference first (ties in axis order). `null` on either side skips the axis. */
+export function topDifferences(mine: Axes, theirs: Axes, count: number = 3): Difference[] {
+  const compared: Difference[] = [];
+  for (const axis of AXIS_IDS) {
+    const a = mine[axis].score;
+    const b = theirs[axis].score;
+    if (a === null || b === null) continue;
+    compared.push({ axis, mine: a, theirs: b, difference: Math.abs(a - b) });
+  }
+  const order = (axis: AxisId): number => AXIS_IDS.indexOf(axis);
+  return compared.sort((x, y) => y.difference - x.difference || order(x.axis) - order(y.axis)).slice(0, count);
 }

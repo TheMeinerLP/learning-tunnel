@@ -23,7 +23,8 @@ import { loadSettings } from './settings';
 import { logPrompt, parkEntries } from './prompts';
 import { recordObservation, recordProgress, recordReviewCall } from './tools';
 import { REVIEW_KINDS } from './reviews';
-import { writeCard } from './profile-io';
+import { compareCards, writeCard } from './profile-io';
+import { barLines, compareReply, profileReply } from './profile-text';
 
 const OBSERVE_DESCRIPTION =
   'Records what you observed in the learner\'s last answer. Call after every answer.';
@@ -31,6 +32,7 @@ const PROGRESS_DESCRIPTION =
   'Sets the stage or the goal of the learning block and appends a new concept to the concept chain. Call only when something changes.';
 const REVIEW_DESCRIPTION =
   'Adds an item to the review queue of the topic (action add, kind: fact, term, vocab, misconception or procedure; due tomorrow), or records a recall for an item that is due (action result, recalled true or false). Use the item text exactly as it was added.';
+const BARS = { plugin: 'learning-tunnel', key: 'bars' } as const;
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
@@ -38,7 +40,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'learn',
       description: strings(settings.language).commandDescription,
-      argumentHint: '<topic> [minutes] | stop',
+      argumentHint: '<topic> [minutes] | stop | profile | compare <path>',
     });
     await $.tool.register({
       name: 'learn_observe',
@@ -102,6 +104,15 @@ export const register: Register = (on, options) => {
     const command = parseCommand(e.args, settings.blockMinutes);
     const t = strings(settings.language);
     if (command.kind === 'usage') return { text: t.usage };
+    if (command.kind === 'profile') {
+      const card = await writeCard($, settings);
+      await $.ui.open({ id: PANE, title: t.paneTitle });
+      return { text: profileReply(card, storageFile.cardSvg(settings.storageDir), settings.language) };
+    }
+    if (command.kind === 'compare') {
+      const outcome = await compareCards($, settings, command.path, await $.env.get('HOME'));
+      return { text: compareReply(outcome, settings.language) };
+    }
 
     const running = await runningBlock($, sid);
     if (command.kind === 'stop') {
@@ -192,7 +203,9 @@ export const register: Register = (on, options) => {
     const { Box, Text } = $.ui.resolve(e);
     const { value } = await $.state.get({ plugin: 'learning-tunnel', key: 'view' } as const);
     const settings = await loadSettings($, options);
-    const lines = paneLines(value ?? null, await $.clock.now(), settings.language);
+    const { value: bars } = await $.state.get(BARS);
+    const barRows = bars === undefined || bars === null ? [] : ['', ...barLines(bars, settings.language)];
+    const lines = [...paneLines(value ?? null, await $.clock.now(), settings.language), ...barRows];
     return (
       <Box flexDirection="column">
         {lines.map((line) => (
