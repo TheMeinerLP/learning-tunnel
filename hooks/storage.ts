@@ -7,7 +7,7 @@ export const storageFile = {
   topic: (dir: string, slug: string): string => `${dir}/topics/${slug}.md`,
   parking: (dir: string): string => `${dir}/parking.md`,
   log: (dir: string, day: string, slug: string): string => `${dir}/logs/${day} ${slug}.jsonl`,
-  report: (dir: string, day: string, slug: string): string => `${dir}/reports/${day} ${slug}.md`,
+  report: (dir: string, stamp: string, slug: string): string => `${dir}/reports/${stamp} ${slug}.md`,
   lock: (dir: string): string => `${dir}/.analysis.lock`,
 };
 

@@ -121,6 +121,11 @@ export function stampOf(ms: number): string {
   return `${dayOf(ms)} ${clockOf(ms)}`;
 }
 
+/** The block start as `YYYY-MM-DD-HHMM` (local time), the prefix of its report file name. */
+export function reportStampOf(ms: number): string {
+  return `${dayOf(ms)}-${clockOf(ms).replace(':', '')}`;
+}
+
 export function minutesLeft(endsAt: number, now: number): number {
   return Math.max(0, Math.ceil((endsAt - now) / 60_000));
 }

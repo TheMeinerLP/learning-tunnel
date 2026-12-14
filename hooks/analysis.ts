@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code';
 
 import type { Block } from '../types';
 import { loadBlock, patchBlock } from './block';
-import { analysisPrompt, dayOf } from './model';
+import { analysisPrompt, dayOf, reportStampOf } from './model';
 import { strings } from './i18n';
 import type { Settings } from './settings';
 import { storageFile } from './storage';
@@ -13,7 +13,7 @@ export const LOCK_STALE_MS = 15 * 60_000;
 const EARLIER_REPORTS = 3;
 /** Attempts to take the lock when it changes between the check and the write. */
 const CLAIM_TRIES = 3;
-const DATE_PREFIX = /^\d{4}-\d{2}-\d{2} /;
+const REPORT_PREFIX = /^\d{4}-\d{2}-\d{2}-\d{4} /;
 
 /** The lock file: the session that holds it, when it was taken, and the analysis agent once started. */
 type Lock = { sid: string; at: number; agentId?: string };
@@ -94,15 +94,30 @@ async function holdsAgent($: EngineInterface, dir: string, agentId: string, now:
   return lock !== undefined && lock.agentId === agentId && now - lock.at < LOCK_STALE_MS;
 }
 
+/** This block's report: named by its start time, so two blocks of one topic on one day differ. */
 const reportOf = (block: Block): string =>
-  storageFile.report(block.storageDir, dayOf(block.startedAt), block.slug);
+  storageFile.report(block.storageDir, reportStampOf(block.startedAt), block.slug);
 
-/** The last reports of the topic, newest first, at most three. */
-async function earlierReports($: EngineInterface, dir: string, slug: string): Promise<string[]> {
+/**
+ * The last reports of the topic, newest first, at most three, without this block's own report.
+ * The names start with a fixed-width `YYYY-MM-DD-HHMM` stamp, so sorting the names sorts by time.
+ */
+async function earlierReports(
+  $: EngineInterface,
+  dir: string,
+  slug: string,
+  own: string,
+): Promise<string[]> {
   const folder = `${dir}/reports`;
   const entries = await $.fs.list(folder).catch(() => []);
   return entries
-    .filter((entry) => entry.kind === 'file' && DATE_PREFIX.test(entry.name) && entry.name.endsWith(` ${slug}.md`))
+    .filter(
+      (entry) =>
+        entry.kind === 'file' &&
+        REPORT_PREFIX.test(entry.name) &&
+        entry.name.endsWith(` ${slug}.md`) &&
+        `${folder}/${entry.name}` !== own,
+    )
     .map((entry) => entry.name)
     .sort()
     .reverse()
@@ -151,7 +166,7 @@ export async function requestAnalysis(
     profile: storageFile.profile(dir),
     topic: storageFile.topic(dir, block.slug),
     report: reportOf(block),
-    earlier: await earlierReports($, dir, block.slug),
+    earlier: await earlierReports($, dir, block.slug, reportOf(block)),
   };
   try {
     const started = await $.agent.spawn({
