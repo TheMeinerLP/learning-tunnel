@@ -358,6 +358,8 @@ export type ReportPaths = {
   report: string;
   /** The last reports of the topic, newest first, at most three. */
   earlier: readonly string[];
+  /** The review queue of the topic, read only for the analysis. */
+  reviews: string;
 };
 
 /** The brief for the analysis agent (Haiku). Output: at most five lines. */
@@ -368,6 +370,7 @@ export function analysisPrompt(block: Block, files: ReportPaths, day: string): s
     from: stampOf(block.startedAt),
     to: stampOf(block.endsAt),
     day,
+    learningType: block.learningType,
     files,
   });
 }

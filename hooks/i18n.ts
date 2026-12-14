@@ -9,7 +9,15 @@ export type AnalysisBrief = {
   from: string;
   to: string;
   day: string;
-  files: { log: string; profile: string; topic: string; report: string; earlier: readonly string[] };
+  learningType: string | null;
+  files: {
+    log: string;
+    profile: string;
+    topic: string;
+    report: string;
+    earlier: readonly string[];
+    reviews: string;
+  };
 };
 
 export type Strings = {
@@ -292,17 +300,21 @@ const EN: Strings = {
       "You evaluate a finished learning block. Write in the language of the learner's prompts.",
       '',
       `Block id: ${brief.blockId}. Topic: ${brief.topic}. Period: ${brief.from} to ${brief.to}.`,
+      `Learning type of this block: ${brief.learningType ?? 'not set'}.`,
       '',
       'Read first:',
       `1. The log of this block: ${brief.files.log}. Evaluate only lines with this blockId. "type":"prompt" are the learner's original inputs. "type":"observation" and "type":"progress" come from the tutor.`,
       `2. The learner profile: ${brief.files.profile}.`,
       `3. The concept state of the topic: ${brief.files.topic}.`,
       `4. The last reports of this topic, newest first: ${brief.files.earlier.join(', ') || 'none yet'}.`,
+      `5. The review queue of this topic: ${brief.files.reviews}. Read only.`,
       '',
       'Tasks:',
       "- Check every tutor observation against the original prompt it quotes (evidence). State explicitly where an observation looks wrong or biased, e.g. \"understood\" although the learner asked a follow-up question.",
       '- Name patterns that recur across blocks, and what works.',
       `- Update ${brief.files.profile}: the section between the markers summary:start and summary:end (at most 15 lines), plus "What works" and "Recurring problems". Keep the frontmatter, set last_checked to ${brief.day}.`,
+      '  Group "What works" and "Recurring problems" by learning type: a learner-wide summary first, then one subsection per learning type that has had blocks, named by the type slug.',
+      '- Name the review items that keep failing (from the review queue above). Never edit the reviews file: the mod owns it.',
       `- Update ${brief.files.topic} the same way (create it if it is missing, with frontmatter like the profile): concept state, summary, open misconceptions with next check.`,
       `- Write the report to ${brief.files.report} (short: course of the block, findings, cross-check, open points).`,
       '- Re-read a file before writing it if it may have changed. Write only the three files named above.',
@@ -478,17 +490,21 @@ const DE: Strings = {
       'Du wertest einen abgeschlossenen Lernblock aus. Schreibe in der Sprache der Prompts des Lernenden.',
       '',
       `Block-Id: ${brief.blockId}. Thema: ${brief.topic}. Zeitraum: ${brief.from} bis ${brief.to}.`,
+      `Lernart dieses Blocks: ${brief.learningType ?? 'noch nicht festgelegt'}.`,
       '',
       'Lies zuerst:',
       `1. Das Log dieses Blocks: ${brief.files.log}. Nur Zeilen mit dieser blockId auswerten. "type":"prompt" sind die Originaleingaben des Lernenden. "type":"observation" und "type":"progress" stammen vom Tutor.`,
       `2. Das Lernerprofil: ${brief.files.profile}.`,
       `3. Den Konzeptstand des Themas: ${brief.files.topic}.`,
       `4. Die letzten Berichte zu diesem Thema, neueste zuerst: ${brief.files.earlier.join(', ') || 'noch keine'}.`,
+      `5. Die Wiederholungsliste dieses Themas: ${brief.files.reviews}. Nur lesen.`,
       '',
       'Aufgaben:',
       '- Prüfe jede Tutor-Beobachtung gegen den Originalprompt, auf den sie sich bezieht (beleg). Schreibe ausdrücklich, wo die Beobachtung falsch oder gefärbt wirkt, z. B. „verstanden“, obwohl der Lernende nachgefragt hat.',
       '- Benenne Muster, die über Blöcke hinweg wiederkehren, und was wirkt.',
       `- Aktualisiere ${brief.files.profile}: den Abschnitt zwischen den Markern summary:start und summary:end (höchstens 15 Zeilen), dazu „Was wirkt“ und „Wiederkehrende Probleme“. Frontmatter erhalten, last_checked auf ${brief.day} setzen.`,
+      '  Gruppiere „Was wirkt“ und „Wiederkehrende Probleme“ nach Lernart: zuerst eine Zusammenfassung über alle Blöcke des Lernenden, dann je ein Unterabschnitt pro Lernart, die schon Blöcke hatte, benannt nach dem Slug der Lernart.',
+      '- Benenne die Wiederholungs-Einträge, die immer wieder scheitern (aus der Wiederholungsliste oben). Bearbeite die Wiederholungsdatei nie: sie gehört dem Mod.',
       `- Aktualisiere ${brief.files.topic} genauso (lege die Datei an, falls sie fehlt, mit Frontmatter wie das Lernerprofil): Konzeptstand, Kurzfassung, offene Fehlvorstellungen mit nächster Prüfung.`,
       `- Schreibe den Bericht nach ${brief.files.report} (kurz: Verlauf, Befunde, Gegenprüfung, offene Punkte).`,
       '- Lies eine Datei vor dem Schreiben neu, wenn sie sich geändert haben könnte. Schreibe nur die drei genannten Dateien.',

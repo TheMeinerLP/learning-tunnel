@@ -167,6 +167,7 @@ export async function requestAnalysis(
     topic: storageFile.topic(dir, block.slug),
     report: reportOf(block),
     earlier: await earlierReports($, dir, block.slug, reportOf(block)),
+    reviews: storageFile.reviews(dir, block.slug),
   };
   try {
     const started = await $.agent.spawn({

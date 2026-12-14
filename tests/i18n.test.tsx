@@ -14,12 +14,14 @@ const BRIEF = {
   from: '2026-12-14 10:00',
   to: '2026-12-14 10:45',
   day: '2026-12-14',
+  learningType: 'code',
   files: {
     log: `${STORAGE}/logs/2026-12-14 rust.jsonl`,
     profile: PROFILE_PATH,
     topic: `${STORAGE}/topics/rust.md`,
     earlier: [],
     report: `${STORAGE}/reports/2026-12-14 rust.md`,
+    reviews: `${STORAGE}/topics/rust.reviews.json`,
   },
 };
 
@@ -45,6 +47,13 @@ test('explicit_setting_wins', () => {
 
 test('both_tables_have_every_key', () => {
   expect(Object.keys(strings('de')).sort()).toEqual(Object.keys(strings('en')).sort());
+});
+
+test('analysis_brief_groups_by_learning_type_in_german', () => {
+  const brief = strings('de').analysisBrief(BRIEF);
+  expect(brief).toContain('Lernart dieses Blocks: code.');
+  expect(brief).toContain('Gruppiere „Was wirkt“ und „Wiederkehrende Probleme“ nach Lernart');
+  expect(brief).toContain('Bearbeite die Wiederholungsdatei nie');
 });
 
 test('analysis_brief_says_write_in_learner_language', () => {
